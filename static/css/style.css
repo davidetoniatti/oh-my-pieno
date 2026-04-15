@@ -99,6 +99,8 @@ body {
   gap: 8px;
 }
 
+.sheet-handle { display: none; }
+
 #filterToggle, .history-btn {
   background: var(--surface2);
   border: 1px solid var(--border);
@@ -542,33 +544,67 @@ select:hover { border-color: var(--accent); }
     border-radius: 0 0 12px 12px;
   }
   #controls.mobile-hidden { transform: translateY(-150%); }
+
+  .sheet-handle {
+    display: block;
+    width: 40px;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    margin: 8px auto 0;
+    flex-shrink: 0;
+  }
   
-  #panel { width: 100%; height: 50dvh; bottom: 0; top: auto; border-left: none; border-top: 1px solid var(--border); visibility: visible; border-radius: 12px 12px 0 0;}
+  #panel { 
+    width: 100%; 
+    height: 90dvh; 
+    bottom: 0; 
+    top: auto; 
+    border-left: none; 
+    border-top: 1px solid var(--border); 
+    visibility: visible; 
+    border-radius: 16px 16px 0 0;
+    transform: translateY(100%);
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: 0 -4px 12px rgba(0,0,0,0.1);
+  }
   #panel.hidden { 
-    transform: translateY(120%); 
+    transform: translateY(100%); 
     visibility: hidden;
-    transition: transform .3s cubic-bezier(.4,0,.2,1), visibility 0s .3s;
+  }
+  #panel.peek {
+    transform: translateY(50dvh);
+  }
+  #panel.full {
+    transform: translateY(0);
   }
 
   #historyPanel {
     position: fixed;
-    top: var(--topbar-h);
+    top: auto;
     right: 0;
     bottom: 0;
     width: 100%;
+    height: 90dvh;
     background: var(--surface);
-    border-left: 1px solid var(--border);
+    border-left: none;
+    border-top: 1px solid var(--border);
     z-index: 1150;
     overflow-y: auto;
-    transform: translateY(20dvh);
+    transform: translateY(100%);
     visibility: visible;
-    transition: transform .3s cubic-bezier(.4,0,.2,1), visibility .3s;
-    border-radius: 12px 12px 0 0;
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    border-radius: 16px 16px 0 0;
   }
   #historyPanel.hidden { 
-    transform: translateY(120%); 
+    transform: translateY(100%); 
     visibility: hidden;
-    transition: transform .3s cubic-bezier(.4,0,.2,1), visibility 0s .3s;
+  }
+  #historyPanel.peek {
+    transform: translateY(50dvh);
+  }
+  #historyPanel.full {
+    transform: translateY(0);
   }
   
   #legend { display: none; }

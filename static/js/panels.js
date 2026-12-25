@@ -5,6 +5,7 @@ import { elements, isMobileView } from "./dom.js";
 import {
   searchStations,
   fetchStationDetails,
+  cancelStationDetails,
 } from "./api.js";
 import {
   syncMarkers,
@@ -26,8 +27,13 @@ import {
 } from "./constants.js";
 
 let firstSearchDone = false;
+// Identifies the latest openStationById call; closing the panel or opening
+// another station makes the earlier ones stale.
+let openRequest = 0;
 
 export function closePanel() {
+  openRequest++;
+  cancelStationDetails();
   closePanelUI();
   state.currentStationData = null;
   selectMarker(null);
@@ -73,10 +79,11 @@ export function closeFavoritesPanel() {
   closeCollectionPanelUI(elements.favoritesPanel, elements.favoritesToggle);
 }
 
-export async function performSearch(lat, lng) {
+export async function performSearch(lat, lng, { keepPanel = false } = {}) {
+  state.searchStarted = true;
   elements.searchHereBtn.classList.add("hidden");
   try {
-    closePanel();
+    if (!keepPanel) closePanel();
     const data = await searchStations(
       lat,
       lng,
@@ -141,8 +148,9 @@ async function ensureStationVisible(station) {
     state.map.setView([station.location.lat, station.location.lng], zoom, {
       animate: false,
     });
-    await performSearch(station.location.lat, station.location.lng);
-    selectMarker(sId);
+    await performSearch(station.location.lat, station.location.lng, {
+      keepPanel: true,
+    });
   }
 }
 
@@ -171,6 +179,8 @@ export async function openStationById(
   knownLocation = null,
 ) {
   const sId = String(id);
+  const request = ++openRequest;
+  state.currentStationData = null;
   selectMarker(sId);
 
   closeHistoryPanel();
@@ -180,16 +190,19 @@ export async function openStationById(
 
   try {
     const station = await fetchStationDetails(sId);
+    if (request !== openRequest) return;
     station.location = resolveStationLocation(station, knownLocation);
 
     addToHistory(station);
     await ensureStationVisible(station);
+    if (request !== openRequest) return;
 
+    selectMarker(sId);
     state.currentStationData = station;
     focusMapOnStation(station);
     renderPanel(station);
   } catch (err) {
-    if (err.name === "AbortError") return;
+    if (err.name === "AbortError" || request !== openRequest) return;
     showPanelError(err.message);
   }
 }

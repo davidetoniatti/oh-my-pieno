@@ -1,10 +1,11 @@
 import { t } from "./i18n.js";
 import { TUTORIAL_STEPS, STORAGE_KEYS, BREAKPOINTS } from "./constants.js";
+import { readStorage, writeStorage } from "./storage.js";
 import { createModal } from "./modal.js";
 import { appEvents, APP_EVENT_TYPES } from "./events.js";
 
 export function checkTutorial() {
-  if (localStorage.getItem(STORAGE_KEYS.TUTORIAL_SEEN) === "true") return;
+  if (readStorage(STORAGE_KEYS.TUTORIAL_SEEN) === "true") return;
   startTutorial();
 }
 
@@ -105,7 +106,7 @@ export function startTutorial() {
       clearHighlights();
       appEvents.removeEventListener(APP_EVENT_TYPES.LANGUAGE_CHANGE, updateUI);
       window.removeEventListener("popstate", onPopState);
-      localStorage.setItem(STORAGE_KEYS.TUTORIAL_SEEN, "true");
+      writeStorage(STORAGE_KEYS.TUTORIAL_SEEN, "true");
       if (history.state && history.state.tutorial) {
         history.back();
       }

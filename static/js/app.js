@@ -33,11 +33,12 @@ import {
   FUELS,
 } from "./constants.js";
 import { elements } from "./dom.js";
+import { readStorage, writeStorage } from "./storage.js";
 
 document.addEventListener("DOMContentLoaded", bootstrapApp);
 
 async function bootstrapApp() {
-  const savedLang = localStorage.getItem(STORAGE_KEYS.LANG);
+  const savedLang = readStorage(STORAGE_KEYS.LANG);
   if (savedLang && hasLocale(savedLang)) {
     state.lang = savedLang;
   } else {
@@ -45,7 +46,7 @@ async function bootstrapApp() {
     if (hasLocale(browserLang)) state.lang = browserLang;
   }
 
-  const savedTheme = localStorage.getItem(STORAGE_KEYS.THEME) || "device";
+  const savedTheme = readStorage(STORAGE_KEYS.THEME) || "device";
   setTheme(savedTheme);
 
   window
@@ -109,11 +110,13 @@ async function bootstrapApp() {
         const { latitude, longitude } = pos.coords;
         state.userLocation = { lat: latitude, lng: longitude };
         setUserLocationMarker(latitude, longitude);
+        // Don't override a search made while waiting for the position.
+        if (state.searchStarted) return;
         state.map.setView([latitude, longitude], MAP_CONFIG.DEFAULT_ZOOM);
         performSearch(latitude, longitude);
       },
       () => {
-        performSearch(startLat, startLng);
+        if (!state.searchStarted) performSearch(startLat, startLng);
       },
       { timeout: TIMEOUTS.GEO_MS },
     );
@@ -131,7 +134,7 @@ function loadFuels(urlFuelId) {
     })
     .join("");
 
-  const savedFuel = parseInt(localStorage.getItem(STORAGE_KEYS.FUEL), 10);
+  const savedFuel = parseInt(readStorage(STORAGE_KEYS.FUEL), 10);
   const defaultFuelId = urlFuelId || savedFuel;
 
   const validDefault =
@@ -144,7 +147,7 @@ function loadFuels(urlFuelId) {
 function bindControls() {
   elements.fuelSelect.addEventListener("change", () => {
     state.selectedFuelId = parseInt(elements.fuelSelect.value, 10);
-    localStorage.setItem(STORAGE_KEYS.FUEL, state.selectedFuelId);
+    writeStorage(STORAGE_KEYS.FUEL, state.selectedFuelId);
     const c = state.map.getCenter();
     performSearch(c.lat, c.lng);
     updateURL();
@@ -301,7 +304,8 @@ async function showSuggestions(input, box) {
     if (results?.length > 0) {
       box.innerHTML = "";
       for (const res of results) {
-        const item = document.createElement("div");
+        const item = document.createElement("button");
+        item.type = "button";
         item.className = "suggestion-item";
         item.dataset.lat = res.lat;
         item.dataset.lon = res.lon;

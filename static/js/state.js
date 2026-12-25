@@ -1,8 +1,9 @@
+import { readStorage, writeStorage } from "./storage.js";
 import { SEARCH_CONFIG, HISTORY_CONFIG, STORAGE_KEYS } from "./constants.js";
 
 function getJSONFromStorage(key, defaultValue) {
   try {
-    const val = localStorage.getItem(key);
+    const val = readStorage(key);
     if (!val) return defaultValue;
     return JSON.parse(val);
   } catch (e) {
@@ -28,6 +29,7 @@ export const state = {
     suggestAbortController: null,
   },
   currentStationData: null,
+  searchStarted: false,
   lastSearchCenter: null,
   lastSearchZoom: null,
   history: getJSONFromStorage(STORAGE_KEYS.HISTORY, []),
@@ -61,7 +63,7 @@ export function addToHistory(station) {
     ...state.history.filter((item) => String(item.id) !== stationId),
   ].slice(0, HISTORY_CONFIG.MAX_SIZE);
 
-  localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(state.history));
+  writeStorage(STORAGE_KEYS.HISTORY, JSON.stringify(state.history));
 }
 
 export function isFavorite(id) {
@@ -92,7 +94,7 @@ export function toggleFavorite(station) {
     });
   }
 
-  localStorage.setItem(STORAGE_KEYS.FAVORITES, JSON.stringify(state.favorites));
+  writeStorage(STORAGE_KEYS.FAVORITES, JSON.stringify(state.favorites));
   return !isFav;
 }
 

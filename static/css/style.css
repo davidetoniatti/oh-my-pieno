@@ -359,6 +359,13 @@ body {
 }
 
 .suggestion-item {
+  display: block;
+  width: 100%;
+  background: transparent;
+  border: none;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
   padding: 10px 12px;
   cursor: pointer;
   font-size: 13px;
@@ -432,6 +439,10 @@ select {
 }
 select:hover {
   border-color: var(--accent);
+}
+select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 /* -- MAP AREA -- */
@@ -529,6 +540,14 @@ select:hover {
   font-weight: 700;
   color: var(--text);
   line-height: 1.2;
+}
+button.station-brand {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 .station-header {

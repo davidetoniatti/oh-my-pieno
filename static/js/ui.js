@@ -3,6 +3,7 @@ import { t } from "./i18n.js";
 import { escapeHtml, timeAgo, getDistance } from "./formatters.js";
 import { TIMEOUTS, BRAND_CONFIG, STORAGE_KEYS } from "./constants.js";
 import { elements, isMobileView } from "./dom.js";
+import { writeStorage } from "./storage.js";
 
 import { appEvents, APP_EVENT_TYPES } from "./events.js";
 
@@ -106,7 +107,7 @@ export function renderStationList(items, listEl, emptyKey) {
         : "";
       return `
     <li class="station-item" data-id="${entry.id}"${locAttrs}>
-      <div class="station-brand">${escapeHtml(entry.brand || t("nd"))}</div>
+      <button type="button" class="station-brand">${escapeHtml(entry.brand || t("nd"))}</button>
       <div class="station-address-container">
         <div class="station-address">${escapeHtml(entry.address || t("addr_not_available"))}</div>
         <a href="${mapsUrl}" target="_blank" rel="noopener" class="station-map-link">
@@ -334,7 +335,7 @@ export function applyThemeByMode(mode) {
 
 export function setTheme(mode) {
   state.theme = mode;
-  localStorage.setItem(STORAGE_KEYS.THEME, mode);
+  writeStorage(STORAGE_KEYS.THEME, mode);
   applyThemeByMode(mode);
 }
 

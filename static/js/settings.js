@@ -5,6 +5,7 @@ import { startTutorial } from "./tutorial.js";
 import { closePanel, toggleHistoryPanel, toggleFavoritesPanel } from "./panels.js";
 import { STORAGE_KEYS } from "./constants.js";
 import { elements } from "./dom.js";
+import { writeStorage } from "./storage.js";
 import { createModal } from "./modal.js";
 import { appEvents, APP_EVENT_TYPES } from "./events.js";
 
@@ -152,7 +153,7 @@ export function openSettingsModal() {
       btn.addEventListener("click", () => {
         if (state.lang === code) return;
         state.lang = code;
-        localStorage.setItem(STORAGE_KEYS.LANG, code);
+        writeStorage(STORAGE_KEYS.LANG, code);
         updateUILanguage();
         languageRow.buttons.querySelector(".settings-btn.active")?.focus();
       });
@@ -183,7 +184,7 @@ export function openSettingsModal() {
 
   replayBtn.addEventListener("click", () => {
     close();
-    localStorage.removeItem(STORAGE_KEYS.TUTORIAL_SEEN);
+    writeStorage(STORAGE_KEYS.TUTORIAL_SEEN, "false");
     startTutorial();
   });
 

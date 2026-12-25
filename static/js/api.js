@@ -100,6 +100,11 @@ export function searchStations(lat, lng, radius, fuelId) {
   return promise;
 }
 
+export function cancelStationDetails() {
+  state.requests.detailAbortController?.abort();
+  state.requests.detailAbortController = null;
+}
+
 export function fetchStationDetails(id) {
   const stationId = String(id);
 
@@ -111,8 +116,7 @@ export function fetchStationDetails(id) {
   // Abort any previous details fetch — only the latest selection matters —
   // even when this one is a cache hit, so a stale response can't arrive later
   // and overwrite the panel with a different station.
-  state.requests.detailAbortController?.abort();
-  state.requests.detailAbortController = null;
+  cancelStationDetails();
 
   const cached = detailsCache.get(stationId);
   if (cached) {

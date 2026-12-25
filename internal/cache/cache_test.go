@@ -66,8 +66,8 @@ func TestCache_UpdateExistingDoesNotEvict(t *testing.T) {
 	// Re-setting existing key must not push over capacity
 	c.Set("a", 10, time.Hour)
 
-	if _, ok := c.Get("a"); !ok {
-		t.Error("expected a")
+	if v, ok := c.Get("a"); !ok || v != 10 {
+		t.Errorf("expected a=10, got %d (found=%v)", v, ok)
 	}
 	if _, ok := c.Get("b"); !ok {
 		t.Error("expected b")

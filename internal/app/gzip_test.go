@@ -83,6 +83,9 @@ func TestGzip_SkipsWithoutAcceptEncoding(t *testing.T) {
 	if rr.Header().Get("Content-Encoding") != "" {
 		t.Errorf("unexpected Content-Encoding: %q", rr.Header().Get("Content-Encoding"))
 	}
+	if rr.Header().Get("Vary") != "Accept-Encoding" {
+		t.Errorf("expected Vary even without gzip, got %q", rr.Header().Get("Vary"))
+	}
 	if rr.Body.String() != "hello" {
 		t.Errorf("body mismatch: %q", rr.Body.String())
 	}

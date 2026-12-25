@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -34,23 +35,26 @@ func TestClient_GetFuels(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	if len(fuels) != 5 {
-		t.Errorf("expected 5 fuels, got %d", len(fuels))
+	// The frontend mirrors this list in static/js/constants.js.
+	want := []models.FuelType{
+		{ID: 1, Name: "Benzina"}, {ID: 2, Name: "Gasolio"}, {ID: 3, Name: "HVO"},
+		{ID: 4, Name: "GPL"}, {ID: 5, Name: "Metano"},
 	}
-
-	if fuels[0].ID != 1 || fuels[0].Name != "Benzina" {
-		t.Errorf("unexpected fuel data: %+v", fuels[0])
+	if !slices.Equal(fuels, want) {
+		t.Errorf("fuels: got %+v, want %+v", fuels, want)
 	}
 }
 
 func TestClient_SearchZone(t *testing.T) {
+	var calls atomic.Int64
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != "POST" {
-			t.Errorf("expected POST, got %s", r.Method)
+		calls.Add(1)
+		if r.Method != "POST" || r.URL.Path != "/search/zone" {
+			t.Errorf("expected POST /search/zone, got %s %s", r.Method, r.URL.Path)
 		}
 		var req models.SearchRequest
 		json.NewDecoder(r.Body).Decode(&req)
-		if len(req.Points) == 0 || req.Points[0].Lat != 41.0 {
+		if len(req.Points) != 1 || req.Points[0] != (models.Location{Lat: 41.0, Lng: 12.0}) || req.Radius != 5 {
 			t.Errorf("unexpected request body: %+v", req)
 		}
 
@@ -74,10 +78,20 @@ func TestClient_SearchZone(t *testing.T) {
 	if len(res.Results) != 1 || res.Results[0].ID != 123 {
 		t.Errorf("unexpected search results: %+v", res.Results)
 	}
+
+	// Same point once rounded to 4 decimals: must come from the cache.
+	if _, err := client.SearchZone(context.Background(), 41.00001, 12.0, 5); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if calls.Load() != 1 {
+		t.Errorf("expected 1 upstream call, got %d", calls.Load())
+	}
 }
 
 func TestClient_GetServiceArea(t *testing.T) {
+	var calls atomic.Int64
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
 		if r.URL.Path != "/registry/servicearea/123" {
 			t.Errorf("expected path /registry/servicearea/123, got %s", r.URL.Path)
 		}
@@ -99,12 +113,19 @@ func TestClient_GetServiceArea(t *testing.T) {
 	if station.ID != 123 || station.Name != "Detailed Station" {
 		t.Errorf("unexpected station data: %+v", station)
 	}
+
+	if _, err := client.GetServiceArea(context.Background(), 123); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if calls.Load() != 1 {
+		t.Errorf("expected the second call to be cached, got %d upstream calls", calls.Load())
+	}
 }
 
 func TestClient_ErrorHandling(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
-		w.Write([]byte("not found"))
+		w.Write([]byte("{}")) // Valid JSON, so only the status can cause the error.
 	}))
 	defer server.Close()
 
@@ -156,6 +177,31 @@ func TestCache_Expiration(t *testing.T) {
 	_, found = c.Get("key")
 	if found {
 		t.Fatal("expected value to be expired")
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestNominatimClient_CachesResults(t *testing.T) {
+	client := NewNominatimClient(cache.New[[]any]())
+	calls := 0
+	client.HTTPClient.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		calls++
+		rr := httptest.NewRecorder()
+		rr.WriteString(`[{"name":"Roma"}]`)
+		return rr.Result(), nil
+	})
+
+	for range 2 {
+		got, err := client.Geocode(context.Background(), "roma", "it")
+		if res, ok := got.([]any); err != nil || !ok || len(res) != 1 {
+			t.Fatalf("unexpected result: %#v (err %v)", got, err)
+		}
+	}
+	if calls != 1 {
+		t.Errorf("expected 1 upstream call, got %d", calls)
 	}
 }
 

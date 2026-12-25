@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -33,9 +34,11 @@ func fakeStaticFS() fstest.MapFS {
 		0x42, 0x60, 0x82,
 	}
 	return fstest.MapFS{
-		"static/hello.txt":  {Data: []byte(strings.Repeat("hello world ", 50))},
-		"static/pixel.png":  {Data: png},
-		"static/index.html": {Data: []byte("<!doctype html><div id=\"app\"></div>")},
+		"static/hello.txt":     {Data: []byte(strings.Repeat("hello world ", 50))},
+		"static/pixel.png":     {Data: png},
+		"static/index.html":    {Data: []byte("<!doctype html><div id=\"app\"></div>")},
+		"static/js/app.js":     {Data: []byte("export {};")},
+		"static/css/style.css": {Data: []byte("a{}")},
 	}
 }
 
@@ -216,6 +219,20 @@ func TestIntegration_StaticCompressibleGzipped(t *testing.T) {
 	}
 }
 
+func TestIntegration_StaticCacheControl(t *testing.T) {
+	app := newTestApp(t)
+	for path, want := range map[string]string{
+		"/":              "no-cache",
+		"/js/app.js":     "public, max-age=3600",
+		"/css/style.css": "public, max-age=3600",
+	} {
+		resp, _ := doGzipRequest(t, app.Handler(), path, "192.0.2.62:1")
+		if got := resp.Header.Get("Cache-Control"); got != want {
+			t.Errorf("%s: Cache-Control %q, want %q", path, got, want)
+		}
+	}
+}
+
 // --- Binary asset (PNG) must NOT be gzipped ---------------------------------
 
 func TestIntegration_StaticBinaryNotGzipped(t *testing.T) {
@@ -245,35 +262,30 @@ func TestIntegration_StaticBinaryNotGzipped(t *testing.T) {
 func TestIntegration_GzipConcurrent(t *testing.T) {
 	h := gzipMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		io.WriteString(w, strings.Repeat(`{"k":"v"}`, 200))
+		io.WriteString(w, strings.Repeat(r.URL.Path, 200))
 	}))
 
 	const N = 100
 	var wg sync.WaitGroup
 	errs := make(chan error, N)
 	for i := 0; i < N; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			req := httptest.NewRequest("GET", "/", nil)
+		wg.Go(func() {
+			path := "/" + strconv.Itoa(i)
+			req := httptest.NewRequest("GET", path, nil)
 			req.Header.Set("Accept-Encoding", "gzip")
 			rr := httptest.NewRecorder()
 			h.ServeHTTP(rr, req)
-			if rr.Header().Get("Content-Encoding") != "gzip" {
-				errs <- nil
-				return
-			}
 			gz, err := gzip.NewReader(rr.Body)
 			if err != nil {
 				errs <- err
 				return
 			}
-			if _, err := io.ReadAll(gz); err != nil {
-				errs <- err
-				return
+			body, err := io.ReadAll(gz)
+			if err == nil && string(body) != strings.Repeat(path, 200) {
+				err = fmt.Errorf("%s: got another response's body", path)
 			}
-			errs <- nil
-		}()
+			errs <- err
+		})
 	}
 	wg.Wait()
 	close(errs)

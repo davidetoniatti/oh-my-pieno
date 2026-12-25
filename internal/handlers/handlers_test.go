@@ -7,8 +7,10 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
+	"ohmypieno/internal/api"
 	"ohmypieno/internal/models"
 )
 
@@ -61,6 +63,43 @@ func TestSearchHandler_RejectsNaNAndInf(t *testing.T) {
 	}
 }
 
+func TestSearchHandler_Limits(t *testing.T) {
+	var gotRadius int
+	mock := &mockStationProvider{
+		searchFunc: func(ctx context.Context, lat, lng float64, radius int) (*models.SearchResponse, error) {
+			gotRadius = radius
+			return &models.SearchResponse{}, nil
+		},
+	}
+	srv := NewServer(mock, mock)
+	srv.Config.LatMin, srv.Config.LatMax = 35.0, 48.0
+	srv.Config.LngMin, srv.Config.LngMax = 6.0, 19.0
+	srv.Config.MaxRadius = 50
+	handler := srv.ValidateSearchMiddleware(http.HandlerFunc(srv.SearchHandler))
+
+	for _, tc := range []struct {
+		query          string
+		status, radius int
+	}{
+		{"lat=35&lng=6&radius=50", http.StatusOK, 50},
+		{"lat=48&lng=19", http.StatusOK, 5},
+		{"lat=34.99&lng=12", http.StatusBadRequest, 0},
+		{"lat=48.01&lng=12", http.StatusBadRequest, 0},
+		{"lat=41&lng=5.99", http.StatusBadRequest, 0},
+		{"lat=41&lng=19.01", http.StatusBadRequest, 0},
+		{"lat=41&lng=12&radius=51", http.StatusBadRequest, 0},
+		{"lng=12", http.StatusBadRequest, 0},
+		{"lat=41", http.StatusBadRequest, 0},
+	} {
+		gotRadius = 0
+		rr := httptest.NewRecorder()
+		handler.ServeHTTP(rr, httptest.NewRequest("GET", "/api/search?"+tc.query, nil))
+		if rr.Code != tc.status || gotRadius != tc.radius {
+			t.Errorf("%s: got status %d radius %d, want %d %d", tc.query, rr.Code, gotRadius, tc.status, tc.radius)
+		}
+	}
+}
+
 func TestSearchHandler_DeepValidation(t *testing.T) {
 	mock := &mockStationProvider{}
 	srv := NewServer(mock, mock)
@@ -78,8 +117,8 @@ func TestSearchHandler_DeepValidation(t *testing.T) {
 					{
 						ID: 1, Name: "Test Station",
 						Fuels: []models.Fuel{
-							{FuelID: 1, Price: 1.5, Name: "Benzina", IsSelf: true},
 							{FuelID: 1, Price: 1.8, Name: "Benzina", IsSelf: false},
+							{FuelID: 1, Price: 1.5, Name: "Benzina", IsSelf: true},
 						},
 					},
 				},
@@ -350,9 +389,6 @@ func TestSearchHandler_Concurrency(t *testing.T) {
 func TestGeocodeHandler(t *testing.T) {
 	mock := &mockStationProvider{
 		geocodeFunc: func(ctx context.Context, query, lang string) (any, error) {
-			if query == "error" {
-				return nil, errors.New("boom")
-			}
 			return []map[string]string{{"name": "Roma"}}, nil
 		},
 	}
@@ -368,6 +404,30 @@ func TestGeocodeHandler(t *testing.T) {
 		srv.GeocodeHandler(rr, req)
 		if rr.Code != http.StatusOK {
 			t.Errorf("expected 200, got %d", rr.Code)
+		}
+		if got := strings.TrimSpace(rr.Body.String()); got != `[{"name":"Roma"}]` {
+			t.Errorf("unexpected body: %s", got)
+		}
+	})
+
+	t.Run("Errors", func(t *testing.T) {
+		for _, tc := range []struct {
+			query  string
+			err    error
+			status int
+		}{
+			{"roma", api.ErrRateLimited, http.StatusTooManyRequests},
+			{"roma", errors.New("boom"), http.StatusBadGateway},
+			{strings.Repeat("a", 201), nil, http.StatusBadRequest},
+		} {
+			mock.geocodeFunc = func(ctx context.Context, query, lang string) (any, error) {
+				return nil, tc.err
+			}
+			rr := httptest.NewRecorder()
+			srv.GeocodeHandler(rr, httptest.NewRequest("GET", "/api/geocode?q="+tc.query, nil))
+			if rr.Code != tc.status {
+				t.Errorf("err=%v len=%d: got %d, want %d", tc.err, len(tc.query), rr.Code, tc.status)
+			}
 		}
 	})
 
@@ -407,6 +467,10 @@ func TestStationHandler_DeepValidation(t *testing.T) {
 		srv.StationHandler(rr, req)
 		if rr.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d", rr.Code)
+		}
+		var station models.GasStation
+		if err := json.NewDecoder(rr.Body).Decode(&station); err != nil || station.ID != 123 {
+			t.Errorf("expected station 123, got %+v (err %v)", station, err)
 		}
 	})
 

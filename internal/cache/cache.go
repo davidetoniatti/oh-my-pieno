@@ -29,9 +29,6 @@ func New[T any]() *Cache[T] {
 }
 
 func NewWithSize[T any](maxSize int) *Cache[T] {
-	if maxSize <= 0 {
-		maxSize = DefaultMaxSize
-	}
 	c := &Cache[T]{
 		items:   make(map[string]*item[T]),
 		lru:     list.New(),
@@ -100,9 +97,6 @@ func (c *Cache[T]) Stop() {
 
 func (c *Cache[T]) evictOldest() {
 	oldest := c.lru.Back()
-	if oldest == nil {
-		return
-	}
 	c.removeItem(oldest.Value.(*item[T]))
 }
 

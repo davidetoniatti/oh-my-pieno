@@ -8,7 +8,6 @@
   --accent2: #7dcfff;
   --text: #c8d3f5;
   --text-muted: #828bb8;
-  --green: #9ece6a;
   --yellow: #e0af68;
   --red: #f7768e;
 
@@ -35,7 +34,6 @@
   --accent2: #0ea5e9;
   --text: #111827;
   --text-muted: #6b7280;
-  --green: #059669;
   --yellow: #d97706;
   --red: #dc2626;
 
@@ -169,7 +167,6 @@ body {
   font-size: 18px;
   font-weight: 700;
   letter-spacing: 0.05em;
-  color: var(--text);
   flex-shrink: 0;
 }
 #logo em {
@@ -249,7 +246,6 @@ body {
     background-color 0.2s;
   flex-shrink: 0;
 }
-#themeToggle:hover,
 #filterToggle:hover,
 .history-btn:hover {
   border-color: var(--accent);
@@ -278,8 +274,6 @@ body {
   border-left: 1px solid var(--border);
   z-index: 1150;
   overflow-y: auto;
-  transform: translateX(0);
-  visibility: visible;
   transition:
     transform 0.3s var(--panel-ease),
     visibility 0.3s;
@@ -329,7 +323,6 @@ body {
   background: var(--surface2);
   border: 1px solid var(--border);
   border-radius: 8px;
-  overflow: visible;
   transition: border-color 0.2s;
   max-width: 600px;
   flex: 1;
@@ -504,7 +497,6 @@ select:focus-visible {
 .station-brand-row {
   display: flex;
   align-items: center;
-  justify-content: flex-start;
   gap: 8px;
   margin-bottom: 6px;
 }
@@ -538,7 +530,6 @@ select:focus-visible {
 .station-brand {
   font-size: 22px;
   font-weight: 700;
-  color: var(--text);
   line-height: 1.2;
 }
 button.station-brand {
@@ -548,10 +539,6 @@ button.station-brand {
   font-family: inherit;
   text-align: left;
   cursor: pointer;
-}
-
-.station-header {
-  padding: 10px 0 0 0;
 }
 
 @media (min-width: 901px) {
@@ -617,7 +604,6 @@ button.station-brand {
   font-family: var(--font-mono);
   font-size: 10px;
   text-transform: uppercase;
-  color: var(--text-muted);
   opacity: 0.7;
   margin-right: 4px;
 }
@@ -654,7 +640,6 @@ button.station-brand {
 .fuel-name {
   font-weight: 600;
   font-size: 14px;
-  color: var(--text);
 }
 .fuel-prices-combined {
   display: flex;
@@ -680,7 +665,6 @@ button.station-brand {
 }
 .price-sep {
   color: var(--border);
-  font-weight: 300;
   font-size: 20px;
 }
 
@@ -735,21 +719,16 @@ button.station-brand {
 #tutorial-overlay {
   position: fixed;
   inset: 0;
-  background: transparent;
   z-index: 3000;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 20px;
   animation: fadeIn 0.3s ease;
-  opacity: 1;
   transition: opacity 0.3s;
 }
 #tutorial-overlay.fade-out {
   opacity: 0;
-}
-#help-indicator.tutorial-highlight {
-  position: absolute;
 }
 
 .tutorial-modal {
@@ -815,7 +794,6 @@ button.station-brand {
 }
 .tutorial-actions {
   display: flex;
-  justify-content: space-between;
   align-items: center;
   gap: 8px;
 }
@@ -843,7 +821,7 @@ button.station-brand {
   }
 }
 
-/* -- SHORTCUTS HELP MODAL -- */
+/* -- SETTINGS MODAL -- */
 #settings-overlay {
   position: fixed;
   inset: 0;
@@ -855,7 +833,6 @@ button.station-brand {
   justify-content: center;
   padding: 20px;
   animation: fadeIn 0.3s ease;
-  opacity: 1;
   transition: opacity 0.3s;
 }
 #settings-overlay.fade-out {
@@ -881,7 +858,6 @@ button.station-brand {
 }
 .shortcuts-list {
   list-style: none;
-  padding: 0;
   margin: 0 0 24px;
   display: grid;
   gap: 10px;
@@ -918,7 +894,6 @@ button.station-brand {
 
 .settings-section {
   display: grid;
-  gap: 0;
   margin: 0 0 20px;
 }
 
@@ -928,10 +903,6 @@ button.station-brand {
   justify-content: space-between;
   gap: 16px;
   padding: 8px 0;
-}
-
-.settings-row + .settings-row {
-  border-top: none;
 }
 
 .settings-label {
@@ -1034,7 +1005,6 @@ button.station-brand {
 
 @media (prefers-reduced-motion: reduce) {
   #tutorial-overlay,
-  #tutorial-overlay.fade-out,
   #shortcuts-help-overlay,
   #shortcuts-help-overlay.fade-out,
   .tutorial-progress .dot,
@@ -1150,7 +1120,6 @@ button.station-brand {
   }
 
   #logo-container {
-    display: flex;
     flex-direction: row;
     align-items: baseline;
     gap: 6px;
@@ -1159,7 +1128,6 @@ button.station-brand {
     font-size: 14px;
   }
   .beta-tag {
-    display: block;
     font-size: 9px;
   }
 
@@ -1170,11 +1138,6 @@ button.station-brand {
 
   #desktopControlsSlot {
     display: none;
-  }
-
-  #mobileControlsSlot {
-    display: block;
-    pointer-events: none;
   }
 
   #mobileControlsSlot > #controls {
@@ -1243,8 +1206,6 @@ button.station-brand {
     flex-shrink: 0;
     cursor: grab;
     touch-action: none;
-    position: relative;
-    z-index: 5;
   }
   .sheet-header:active {
     cursor: grabbing;
@@ -1260,7 +1221,6 @@ button.station-brand {
   }
 
   .sheet-handle {
-    display: block;
     width: 40px;
     height: 4px;
     background: var(--text-muted);
@@ -1277,7 +1237,6 @@ button.station-brand {
     width: 100%;
     height: 80dvh;
     top: auto;
-    bottom: 0;
     border-left: none;
     border-radius: 16px 16px 0 0;
     transform: translateY(var(--hidden-vh));
@@ -1299,7 +1258,6 @@ button.station-brand {
   #historyPanel.hidden,
   #favoritesPanel.hidden {
     transform: translateY(var(--hidden-vh));
-    visibility: hidden;
   }
   #panel.peek,
   #historyPanel.peek,
@@ -1315,16 +1273,11 @@ button.station-brand {
   .scrollable-content {
     flex: 1;
     overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
     touch-action: pan-y;
   }
 
   #help-indicator {
     display: none;
-  }
-
-  .station-header {
-    padding: 0;
   }
 
   .search-wrap {

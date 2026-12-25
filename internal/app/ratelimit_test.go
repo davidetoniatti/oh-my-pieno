@@ -30,7 +30,6 @@ func TestRateLimiter_AllowsThenBlocks(t *testing.T) {
 		}
 	}
 
-	// Next request should be rate-limited.
 	if rr := makeReq(); rr.Code != http.StatusTooManyRequests {
 		t.Errorf("expected 429 after burst, got %d", rr.Code)
 	}

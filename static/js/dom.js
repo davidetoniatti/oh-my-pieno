@@ -1,8 +1,3 @@
-/**
- * dom.js
- * Caches frequently used DOM elements and small viewport helpers.
- */
-
 import { BREAKPOINTS } from "./constants.js";
 
 export const elements = {

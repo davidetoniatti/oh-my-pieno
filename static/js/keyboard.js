@@ -11,26 +11,16 @@ import { openSettingsModal } from './settings.js';
 
 function focusSearch() {
   const input = elements.addressSearch;
-  if (!input) return;
   input.focus();
   input.select();
 }
 
 function closeTopmost() {
-  const settings = document.getElementById("settings-overlay");
-  if (settings) {
-    settings.dispatchEvent(new CustomEvent("settingsClose"));
-    return true;
-  }
-
   const sugg = elements.searchSuggestions;
   if (sugg && !sugg.classList.contains("hidden")) {
     sugg.classList.add("hidden");
     return true;
   }
-
-  const tutorial = document.getElementById("tutorial-overlay");
-  if (tutorial) return false; // Handled by tutorial.js
 
   if (!elements.panel.classList.contains("hidden")) {
     closePanel();

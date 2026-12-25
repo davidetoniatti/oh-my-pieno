@@ -45,7 +45,7 @@ func (s *Server) SearchHandler(w http.ResponseWriter, r *http.Request) {
 
 	result, err := s.Client.SearchZone(r.Context(), lat, lng, radius)
 	if err != nil {
-		s.handleError(w, NewAppError(http.StatusBadGateway, "upstream service error", err))
+		s.handleError(w, http.StatusBadGateway, "upstream service error", err)
 		return
 	}
 
@@ -55,11 +55,6 @@ func (s *Server) SearchHandler(w http.ResponseWriter, r *http.Request) {
 		results = make([]models.GasStation, len(result.Results))
 		for i := range result.Results {
 			results[i] = result.Results[i]
-			// Deep copy Fuels so enrichment can't mutate the shared cached data.
-			if result.Results[i].Fuels != nil {
-				results[i].Fuels = make([]models.Fuel, len(result.Results[i].Fuels))
-				copy(results[i].Fuels, result.Results[i].Fuels)
-			}
 			price, name := s.calculateSelectedPrice(&results[i], fuelID)
 			results[i].SelectedPrice = price
 			results[i].SelectedFuelName = name
@@ -110,22 +105,22 @@ func (s *Server) isFuelMatch(f models.Fuel, fuelID int) bool {
 func (s *Server) StationHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		w.Header().Set("Allow", "GET")
-		s.handleError(w, NewAppError(http.StatusMethodNotAllowed, "method not allowed", nil))
+		s.handleError(w, http.StatusMethodNotAllowed, "method not allowed", nil)
 		return
 	}
 	idStr := r.URL.Query().Get("id")
 	if idStr == "" {
-		s.handleError(w, NewAppError(http.StatusBadRequest, "id required", nil))
+		s.handleError(w, http.StatusBadRequest, "id required", nil)
 		return
 	}
 	id, err := strconv.Atoi(idStr)
 	if err != nil || id <= 0 || id > maxStationID {
-		s.handleError(w, NewAppError(http.StatusBadRequest, "invalid station id", err))
+		s.handleError(w, http.StatusBadRequest, "invalid station id", err)
 		return
 	}
 	station, err := s.Client.GetServiceArea(r.Context(), id)
 	if err != nil {
-		s.handleError(w, NewAppError(http.StatusBadGateway, "upstream service error", err))
+		s.handleError(w, http.StatusBadGateway, "upstream service error", err)
 		return
 	}
 	s.writeJSON(w, station)
@@ -134,12 +129,12 @@ func (s *Server) StationHandler(w http.ResponseWriter, r *http.Request) {
 func (s *Server) FuelsHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		w.Header().Set("Allow", "GET")
-		s.handleError(w, NewAppError(http.StatusMethodNotAllowed, "method not allowed", nil))
+		s.handleError(w, http.StatusMethodNotAllowed, "method not allowed", nil)
 		return
 	}
 	fuels, err := s.Client.GetFuels(r.Context())
 	if err != nil {
-		s.handleError(w, NewAppError(http.StatusBadGateway, "upstream service error", err))
+		s.handleError(w, http.StatusBadGateway, "upstream service error", err)
 		return
 	}
 	s.writeJSON(w, fuels)
@@ -148,16 +143,16 @@ func (s *Server) FuelsHandler(w http.ResponseWriter, r *http.Request) {
 func (s *Server) GeocodeHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		w.Header().Set("Allow", "GET")
-		s.handleError(w, NewAppError(http.StatusMethodNotAllowed, "method not allowed", nil))
+		s.handleError(w, http.StatusMethodNotAllowed, "method not allowed", nil)
 		return
 	}
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	if q == "" {
-		s.handleError(w, NewAppError(http.StatusBadRequest, "query required", nil))
+		s.handleError(w, http.StatusBadRequest, "query required", nil)
 		return
 	}
 	if len(q) > 200 {
-		s.handleError(w, NewAppError(http.StatusBadRequest, "query too long", nil))
+		s.handleError(w, http.StatusBadRequest, "query too long", nil)
 		return
 	}
 
@@ -165,10 +160,10 @@ func (s *Server) GeocodeHandler(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		if errors.Is(err, api.ErrRateLimited) {
 			w.Header().Set("Retry-After", "1")
-			s.handleError(w, NewAppError(http.StatusTooManyRequests, "rate limit exceeded", err))
+			s.handleError(w, http.StatusTooManyRequests, "rate limit exceeded", err)
 			return
 		}
-		s.handleError(w, NewAppError(http.StatusBadGateway, "geocoding service error", err))
+		s.handleError(w, http.StatusBadGateway, "geocoding service error", err)
 		return
 	}
 	s.writeJSON(w, results)

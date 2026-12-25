@@ -26,7 +26,6 @@ function getViewWidthMeters(center) {
 
 function isSearchShiftSignificant(center, zoom) {
   if (state.lastSearchZoom !== zoom) return true;
-  if (!state.lastSearchCenter) return true;
 
   const distance = center.distanceTo(state.lastSearchCenter);
   return distance > getViewWidthMeters(center) * SEARCH_TRIGGER_FRACTION;
@@ -47,18 +46,12 @@ function onMapMoveEnd() {
   }, MOVE_END_DEBOUNCE_MS);
 }
 
-export function initMap(
-  onSearch,
-  onMarkerClick,
-  center = [41.9028, 12.4964],
-  zoom = 13,
-) {
+export function initMap(onSearch, onMarkerClick, center, zoom) {
   markerClickHandler = onMarkerClick;
 
   state.map = L.map("map", {
     center,
     zoom,
-    zoomControl: true,
   });
 
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -72,10 +65,6 @@ export function initMap(
   });
 
   state.map.on("moveend", onMapMoveEnd);
-
-  state.map.on("dblclick", (e) => {
-    e.originalEvent.preventDefault();
-  });
 }
 
 // Brand filtering is client-side only.
@@ -128,10 +117,6 @@ function collectRenderableStations() {
 }
 
 function computePriceRange(items) {
-  if (items.length === 0) {
-    return { minPrice: 0, maxPrice: 0 };
-  }
-
   let minPrice = Infinity;
   let maxPrice = -Infinity;
 
@@ -147,7 +132,7 @@ function createMarkerEntry(item, color, priceText) {
   const icon = L.divIcon({
     className: "",
     html: `
-      <div class="price-marker" style="--marker-color:${color}" data-id="${item.id}">
+      <div class="price-marker" style="--marker-color:${color}">
         <span class="marker-price">${priceText}</span>
       </div>
     `,
@@ -157,9 +142,8 @@ function createMarkerEntry(item, color, priceText) {
 
   const marker = L.marker([item.lat, item.lng], { icon }).addTo(state.map);
 
-  const root = marker.getElement();
-  const el = root?.querySelector(".price-marker") ?? null;
-  const priceEl = el?.querySelector(".marker-price") ?? null;
+  const el = marker.getElement().querySelector(".price-marker");
+  const priceEl = el.querySelector(".marker-price");
 
   marker.on("click", () => {
     markerClickHandler?.(item.id);
@@ -173,10 +157,8 @@ function updateMarkerEntry(entry, color, priceText) {
     return;
   }
 
-  entry.el?.style.setProperty("--marker-color", color);
-  if (entry.priceEl) {
-    entry.priceEl.textContent = priceText;
-  }
+  entry.el.style.setProperty("--marker-color", color);
+  entry.priceEl.textContent = priceText;
 
   entry.color = color;
   entry.price = priceText;
@@ -213,8 +195,6 @@ function removeStaleMarkers(nextStationIds) {
 }
 
 export function syncMarkers() {
-  if (!state.map) return;
-
   const renderableStations = collectRenderableStations();
   const { minPrice, maxPrice } = computePriceRange(renderableStations);
   const nextStationIds = new Set();
@@ -232,7 +212,7 @@ export function selectMarker(id) {
 
   if (state.selectedStationId && state.markers.has(state.selectedStationId)) {
     const prevEntry = state.markers.get(state.selectedStationId);
-    prevEntry.el?.classList.remove("selected");
+    prevEntry.el.classList.remove("selected");
     prevEntry.marker.setZIndexOffset(0);
   }
 
@@ -242,7 +222,7 @@ export function selectMarker(id) {
   if (sId && state.markers.has(sId)) {
     const targetEntry = state.markers.get(sId);
     targetEntry.marker.setZIndexOffset(1000);
-    targetEntry.el?.classList.add("selected");
+    targetEntry.el.classList.add("selected");
     mapEl?.classList.add("has-selection");
   } else {
     mapEl?.classList.remove("has-selection");
@@ -250,8 +230,6 @@ export function selectMarker(id) {
 }
 
 export function setUserLocationMarker(lat, lng) {
-  if (!state.map) return;
-
   if (state.userLocationMarker) {
     state.userLocationMarker.setLatLng([lat, lng]);
   } else {

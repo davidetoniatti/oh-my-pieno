@@ -36,7 +36,7 @@ Go 1.25 or newer for local development.
 | --------------------- | -------------------------------------------- | ---------------------------------------- |
 | `PORT`                | HTTP port                                    | `8080`                                   |
 | `OHMYPIENO_API_URL`   | MIMIT base URL                               | `https://carburanti.mise.gov.it/ospzApi` |
-| `TRUST_PROXY_HEADERS` | Honor `X-Forwarded-For` for rate-limiting    | unset                                    |
+| `TRUST_PROXY_HEADERS` | Honor `X-Forwarded-For`/`X-Real-IP` for rate-limiting | unset                                    |
 
 ## Layout
 
@@ -58,7 +58,7 @@ ohmypieno/
 
 ## API
 
-- `GET /api/search?lat=&lng=&radius=&fuel=&brand=` — stations near a point.
+- `GET /api/search?lat=&lng=&radius=&fuel=` — stations near a point.
 - `GET /api/station?id=` — one station's details.
 - `GET /api/fuels` — the fuel type list.
 - `GET /api/geocode?q=` — address lookup, proxied to Nominatim.

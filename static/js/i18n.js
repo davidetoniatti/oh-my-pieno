@@ -8,23 +8,14 @@ export const translations = {
     brand_not_in_area: "not available",
     loading: "Loading...",
     radius_label: "RADIUS (km)",
-    locate_btn: "Locate me",
     locate_title: "Use my position",
-    lang_label: "LANG",
-    search_label: "SEARCH",
     search_placeholder: "City or address...",
-    status_initial:
-      "Click on the map or use localization to search for stations",
     loading_details: "Loading details...",
     press: "PRESS",
     for_help: "FOR HELP",
     geo_not_supported: "Geolocation not supported",
-    detecting_pos: "Detecting position...",
     pos_error: "Unable to detect position",
-    searching: "Searching stations...",
     search_here: "Search this area",
-    stations_found: "{count} stations found within {radius} km",
-    stations_count: "{count} stations",
     station_id: "STATION ID",
     error: "Error: {msg}",
     nd: "N/A",
@@ -96,24 +87,15 @@ export const translations = {
     brand_not_in_area: "non disponibile",
     loading: "Caricamento...",
     radius_label: "RAGGIO (km)",
-    locate_btn: "Localizzami",
     locate_title: "Usa la mia posizione",
-    lang_label: "LINGUA",
-    search_label: "CERCA",
     search_placeholder: "Città o indirizzo...",
-    status_initial:
-      "Clicca sulla mappa o usa la localizzazione per cercare stazioni",
     loading_details: "Caricamento dettagli...",
     press: "PREMI",
     for_help: "PER AIUTO",
     geo_not_supported: "Geolocalizzazione non supportata",
-    detecting_pos: "Rilevamento posizione...",
     pos_error: "Impossibile rilevare la posizione",
-    searching: "Ricerca stazioni...",
     search_here: "Cerca in questa zona",
     station_id: "ID STAZIONE",
-    stations_found: "{count} stazioni trovate nel raggio di {radius} km",
-    stations_count: "{count} stazioni",
     error: "Errore: {msg}",
     nd: "N/D",
     open_in_map: "APRI IN MAPPE",
@@ -183,9 +165,7 @@ export const translations = {
 };
 
 export function t(key, params = {}) {
-  let lang = state.lang;
-  if (!translations[lang]) lang = "en";
-  let text = translations[lang][key] || key;
+  let text = translations[state.lang][key] || key;
   Object.keys(params).forEach((p) => {
     text = text.replace(`{${p}}`, params[p]);
   });

@@ -1,10 +1,8 @@
-import { state, updateURL } from "./state.js";
+import { state } from "./state.js";
 import { t, translations } from "./i18n.js";
-import { updateUILanguage, setTheme, toggleTheme } from "./ui.js";
+import { updateUILanguage, setTheme } from "./ui.js";
 import { startTutorial } from "./tutorial.js";
-import { closePanel, toggleHistoryPanel, toggleFavoritesPanel } from "./panels.js";
 import { STORAGE_KEYS } from "./constants.js";
-import { elements } from "./dom.js";
 import { writeStorage } from "./storage.js";
 import { createModal } from "./modal.js";
 import { appEvents, APP_EVENT_TYPES } from "./events.js";
@@ -20,13 +18,12 @@ const THEME_LABELS = {
   light: "theme_light",
 };
 
-function createSettingsRow(labelText) {
+function createSettingsRow() {
   const row = document.createElement("div");
   row.className = "settings-row";
 
   const label = document.createElement("div");
   label.className = "settings-label";
-  label.textContent = labelText;
 
   const buttons = document.createElement("div");
   buttons.className = "settings-buttons";
@@ -35,10 +32,9 @@ function createSettingsRow(labelText) {
   return { row, label, buttons };
 }
 
-function createGroupTitle(textKey) {
+function createGroupTitle() {
   const title = document.createElement("div");
   title.className = "settings-group-title";
-  title.textContent = t(textKey);
   return title;
 }
 
@@ -60,16 +56,16 @@ export function openSettingsModal() {
   // focus-trap on top of it (its "?" shortcut would otherwise do just that).
   if (document.getElementById("tutorial-overlay")) return;
 
-  const preferencesTitle = createGroupTitle("preferences_title");
+  const preferencesTitle = createGroupTitle();
   const settingsSection = document.createElement("div");
   settingsSection.className = "settings-section";
 
-  const languageRow = createSettingsRow("");
-  const themeRow = createSettingsRow("");
+  const languageRow = createSettingsRow();
+  const themeRow = createSettingsRow();
 
   settingsSection.append(languageRow.row, themeRow.row);
 
-  const shortcutsTitle = createGroupTitle("shortcuts_title");
+  const shortcutsTitle = createGroupTitle();
   const list = document.createElement("ul");
   list.className = "shortcuts-list";
 
@@ -91,15 +87,12 @@ export function openSettingsModal() {
 
   const { modal, close } = createModal({
     id: "settings-overlay",
-    ariaLabel: "settings-title",
+    titleId: "settings-title",
     className: "settings-modal",
     onClose: () => {
       appEvents.removeEventListener(APP_EVENT_TYPES.LANGUAGE_CHANGE, render);
-      overlay.removeEventListener("settingsClose", close);
     }
   });
-
-  const overlay = document.getElementById("settings-overlay");
 
   const heading = document.createElement("h2");
   heading.id = "settings-title";
@@ -189,7 +182,6 @@ export function openSettingsModal() {
   });
 
   closeBtn.addEventListener("click", close);
-  overlay.addEventListener("settingsClose", close);
 
   closeBtn.focus();
 }

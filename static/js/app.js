@@ -1,16 +1,14 @@
 import { state, getStateFromURL, updateURL, toggleFavorite } from "./state.js";
 import { hasLocale, t } from "./i18n.js";
 import { geocodeAddress } from "./api.js";
-import { initMap, syncMarkers, selectMarker, setUserLocationMarker } from "./map.js";
+import { initMap, syncMarkers, setUserLocationMarker } from "./map.js";
 import {
   updateUILanguage,
   showToast,
   bindCollectionEvents,
   setTheme,
   applyThemeByMode,
-  toggleTheme,
   renderStationList,
-  refreshBrandOptions,
 } from "./ui.js";
 import {
   toggleHistoryPanel,
@@ -31,6 +29,7 @@ import {
   SEARCH_CONFIG,
   STORAGE_KEYS,
   FUELS,
+  BREAKPOINTS,
 } from "./constants.js";
 import { elements } from "./dom.js";
 import { readStorage, writeStorage } from "./storage.js";
@@ -57,7 +56,7 @@ async function bootstrapApp() {
       }
     });
 
-  const mq = window.matchMedia("(max-width: 900px)");
+  const mq = window.matchMedia(`(max-width: ${BREAKPOINTS.DESKTOP}px)`);
   const placeControls = (e) => {
     if (e.matches) {
       elements.mobileControlsSlot.appendChild(elements.controls);
@@ -105,24 +104,30 @@ async function bootstrapApp() {
   new Sheet("controls", "top");
 
   if (!urlState.lat && !urlState.lng && navigator.geolocation) {
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const { latitude, longitude } = pos.coords;
-        state.userLocation = { lat: latitude, lng: longitude };
-        setUserLocationMarker(latitude, longitude);
-        // Don't override a search made while waiting for the position.
-        if (state.searchStarted) return;
-        state.map.setView([latitude, longitude], MAP_CONFIG.DEFAULT_ZOOM);
-        performSearch(latitude, longitude);
-      },
+    // Don't override a search made while waiting for the position.
+    locateUser(
+      () => !state.searchStarted,
       () => {
         if (!state.searchStarted) performSearch(startLat, startLng);
       },
-      { timeout: TIMEOUTS.GEO_MS },
     );
   } else {
     performSearch(startLat, startLng);
   }
+}
+
+function locateUser(shouldSearch, onError) {
+  navigator.geolocation.getCurrentPosition(
+    ({ coords: { latitude, longitude } }) => {
+      state.userLocation = { lat: latitude, lng: longitude };
+      setUserLocationMarker(latitude, longitude);
+      if (!shouldSearch()) return;
+      state.map.setView([latitude, longitude], MAP_CONFIG.DEFAULT_ZOOM);
+      performSearch(latitude, longitude);
+    },
+    onError,
+    { timeout: TIMEOUTS.GEO_MS },
+  );
 }
 
 function loadFuels(urlFuelId) {
@@ -139,7 +144,7 @@ function loadFuels(urlFuelId) {
 
   const validDefault =
     defaultFuelId && FUELS.some((f) => f.id === defaultFuelId);
-  state.selectedFuelId = validDefault ? defaultFuelId : FUELS[0]?.id || 1;
+  state.selectedFuelId = validDefault ? defaultFuelId : FUELS[0].id;
   elements.fuelSelect.value = state.selectedFuelId;
   if (!urlFuelId && !validDefault) updateURL();
 }
@@ -172,16 +177,9 @@ function bindControls() {
       showToast(t("geo_not_supported"), "error");
       return;
     }
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const { latitude, longitude } = pos.coords;
-        state.userLocation = { lat: latitude, lng: longitude };
-        setUserLocationMarker(latitude, longitude);
-        state.map.setView([latitude, longitude], MAP_CONFIG.DEFAULT_ZOOM);
-        performSearch(latitude, longitude);
-      },
+    locateUser(
+      () => true,
       () => showToast(t("pos_error"), "error"),
-      { timeout: TIMEOUTS.GEO_MS },
     );
   });
 
@@ -226,9 +224,7 @@ function bindControls() {
     performSearch(c.lat, c.lng);
   });
 
-  elements.helpBtn?.addEventListener("click", () => {
-    openSettingsModal();
-  });
+  elements.helpBtn.addEventListener("click", openSettingsModal);
 
   bindAddressSearch();
 }

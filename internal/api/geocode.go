@@ -54,13 +54,11 @@ func (c *NominatimClient) Geocode(ctx context.Context, query, lang string) (any,
 	// Sanitize Accept-Language header to prevent log injection or abuse
 	// We only care about it/en/empty.
 	safeLang := ""
-	if lang != "" {
-		if len(lang) > 2 {
-			lang = lang[:2]
-		}
-		if lang == "it" || lang == "en" {
-			safeLang = lang
-		}
+	if len(lang) > 2 {
+		lang = lang[:2]
+	}
+	if lang == "it" || lang == "en" {
+		safeLang = lang
 	}
 
 	// Use a non-colliding separator \x00

@@ -15,12 +15,10 @@ function parseUpstreamDate(dateStr) {
 }
 
 export function timeAgo(dateStr) {
-  if (!dateStr) return null;
   const date = parseUpstreamDate(dateStr);
-  if (!date || isNaN(date.getTime())) return null;
+  if (isNaN(date.getTime())) return null;
   const now = new Date();
   const diffMs = now - date;
-  if (diffMs < 0) return t("just_now");
   const diffMins = Math.floor(diffMs / 60000);
   const diffHours = Math.floor(diffMins / 60);
   const diffDays = Math.floor(diffHours / 24);

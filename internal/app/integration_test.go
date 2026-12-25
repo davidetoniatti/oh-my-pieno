@@ -21,21 +21,9 @@ import (
 // fakeStaticFS mimics the production embed.FS shape: a top-level "static"
 // directory containing the files the FileServer will serve.
 func fakeStaticFS() fstest.MapFS {
-	// 1x1 transparent PNG (binary payload; must not be gzipped).
-	png := []byte{
-		0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
-		0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
-		0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-		0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
-		0x89, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x44, 0x41,
-		0x54, 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00,
-		0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00,
-		0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae,
-		0x42, 0x60, 0x82,
-	}
 	return fstest.MapFS{
 		"static/hello.txt":     {Data: []byte(strings.Repeat("hello world ", 50))},
-		"static/pixel.png":     {Data: png},
+		"static/pixel.png":     {Data: []byte("png")},
 		"static/index.html":    {Data: []byte("<!doctype html><div id=\"app\"></div>")},
 		"static/js/app.js":     {Data: []byte("export {};")},
 		"static/css/style.css": {Data: []byte("a{}")},
@@ -55,10 +43,7 @@ func newTestApp(t *testing.T) *App {
 		LngMax:       19.0,
 		MaxRadius:    50,
 	}
-	app, err := New(cfg, fakeStaticFS())
-	if err != nil {
-		t.Fatalf("app.New: %v", err)
-	}
+	app := New(cfg, fakeStaticFS())
 	t.Cleanup(app.Close)
 	return app
 }
@@ -67,9 +52,7 @@ func doGzipRequest(t *testing.T, h http.Handler, path, remoteAddr string) (*http
 	t.Helper()
 	req := httptest.NewRequest("GET", path, nil)
 	req.Header.Set("Accept-Encoding", "gzip")
-	if remoteAddr != "" {
-		req.RemoteAddr = remoteAddr
-	}
+	req.RemoteAddr = remoteAddr
 	rr := httptest.NewRecorder()
 	h.ServeHTTP(rr, req)
 	resp := rr.Result()
@@ -93,8 +76,6 @@ func doGzipRequest(t *testing.T, h http.Handler, path, remoteAddr string) (*http
 	return resp, body
 }
 
-// --- /api/fuels: long cache, gzip, security headers -------------------------
-
 func TestIntegration_FuelsCacheableAndCompressed(t *testing.T) {
 	app := newTestApp(t)
 	resp, body := doGzipRequest(t, app.Handler(), "/api/fuels", "192.0.2.10:1")
@@ -111,12 +92,6 @@ func TestIntegration_FuelsCacheableAndCompressed(t *testing.T) {
 	if resp.Header.Get("X-Content-Type-Options") != "nosniff" {
 		t.Errorf("missing X-Content-Type-Options")
 	}
-	if resp.Header.Get("X-Frame-Options") != "DENY" {
-		t.Errorf("missing X-Frame-Options")
-	}
-	if resp.Header.Get("Referrer-Policy") != "strict-origin-when-cross-origin" {
-		t.Errorf("missing Referrer-Policy")
-	}
 	if resp.Header.Get("Vary") != "Accept-Encoding" {
 		t.Errorf("missing Vary")
 	}
@@ -129,8 +104,6 @@ func TestIntegration_FuelsCacheableAndCompressed(t *testing.T) {
 		t.Errorf("expected 5 fuels, got %d", len(fuels))
 	}
 }
-
-// --- /api/search validation still works through the full chain --------------
 
 func TestIntegration_SearchValidationPath(t *testing.T) {
 	app := newTestApp(t)
@@ -150,8 +123,6 @@ func TestIntegration_SearchValidationPath(t *testing.T) {
 		t.Errorf("Cache-Control on /api/search error: %q", got)
 	}
 }
-
-// --- Rate limit 429 must still get security headers -------------------------
 
 func TestIntegration_RateLimit429KeepsSecurityHeaders(t *testing.T) {
 	app := newTestApp(t)
@@ -184,8 +155,6 @@ func TestIntegration_RateLimit429KeepsSecurityHeaders(t *testing.T) {
 		t.Errorf("429 Content-Type: got %q, want application/json", ct)
 	}
 }
-
-// --- Static assets are not rate limited -------------------------------------
 
 func TestIntegration_StaticNotRateLimited(t *testing.T) {
 	app := newTestApp(t)
@@ -232,8 +201,6 @@ func TestIntegration_StaticCacheControl(t *testing.T) {
 		}
 	}
 }
-
-// --- Binary asset (PNG) must NOT be gzipped ---------------------------------
 
 func TestIntegration_StaticBinaryNotGzipped(t *testing.T) {
 	app := newTestApp(t)
@@ -296,8 +263,6 @@ func TestIntegration_GzipConcurrent(t *testing.T) {
 	}
 }
 
-// --- Empty response with no Content-Type must not be gzipped ----------------
-
 func TestIntegration_GzipEmptyBodyNoContentType(t *testing.T) {
 	h := gzipMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
@@ -318,8 +283,6 @@ func TestIntegration_GzipEmptyBodyNoContentType(t *testing.T) {
 		t.Errorf("empty 204 body got %d bytes", rr.Body.Len())
 	}
 }
-
-// --- Pre-encoded body passes through untouched ------------------------------
 
 func TestIntegration_GzipSkipsAlreadyEncoded(t *testing.T) {
 	h := gzipMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

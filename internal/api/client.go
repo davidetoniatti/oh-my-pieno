@@ -91,12 +91,10 @@ func (c *Client) SearchZone(ctx context.Context, lat, lng float64, radius int) (
 
 	cacheKey := fmt.Sprintf("%f:%f:%d", qLat, qLng, radius)
 
-	// Check cache
 	if val, found := c.Stations.Get(cacheKey); found {
 		return val, nil
 	}
 
-	// Coalesce identical requests
 	ch := c.sfGroup.DoChan(cacheKey, func() (any, error) {
 		payload := models.SearchRequest{
 			Points: []models.Location{{Lat: lat, Lng: lng}},
@@ -141,7 +139,6 @@ func (c *Client) GetServiceArea(ctx context.Context, id int) (*models.GasStation
 		return val, nil
 	}
 
-	// Coalesce station detail requests too
 	ch := c.sfGroup.DoChan(cacheKey, func() (any, error) {
 		url := fmt.Sprintf("%s/registry/servicearea/%d", c.BaseURL, id)
 		// See SearchZone for why this is WithoutCancel rather than ctx.

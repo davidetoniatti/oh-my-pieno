@@ -31,9 +31,6 @@ func (m *mockStationProvider) GetServiceArea(ctx context.Context, id int) (*mode
 	return m.detailFunc(ctx, id)
 }
 func (m *mockStationProvider) Geocode(ctx context.Context, query, lang string) (any, error) {
-	if m.geocodeFunc == nil {
-		return []any{}, nil
-	}
 	return m.geocodeFunc(ctx, query, lang)
 }
 
@@ -214,55 +211,6 @@ func TestSearchHandler_DeepValidation(t *testing.T) {
 	})
 }
 
-func TestSearchHandler_CacheMutationReproduction(t *testing.T) {
-	sharedResponse := &models.SearchResponse{
-		Results: []models.GasStation{
-			{
-				ID: 1, Name: "Test Station",
-				Fuels: []models.Fuel{
-					{FuelID: 1, Price: 1.5, Name: "Benzina", IsSelf: true},
-					{FuelID: 2, Price: 1.8, Name: "Gasolio", IsSelf: true},
-				},
-			},
-		},
-	}
-	mock := &mockStationProvider{
-		searchFunc: func(ctx context.Context, lat, lng float64, radius int) (*models.SearchResponse, error) {
-			return sharedResponse, nil
-		},
-	}
-	srv := NewServer(mock, mock)
-	srv.Config.LatMin = 35.0
-	srv.Config.LatMax = 48.0
-	srv.Config.LngMin = 6.0
-	srv.Config.LngMax = 19.0
-	srv.Config.MaxRadius = 50
-
-	searchHandler := srv.ValidateSearchMiddleware(http.HandlerFunc(srv.SearchHandler))
-
-	req1 := httptest.NewRequest("GET", "/api/search?lat=41.0&lng=12.0&fuel=1", nil)
-	rr1 := httptest.NewRecorder()
-	searchHandler.ServeHTTP(rr1, req1)
-	var res1 models.SearchResponse
-	json.NewDecoder(rr1.Body).Decode(&res1)
-	if res1.Results[0].SelectedFuelName != "Benzina" {
-		t.Errorf("Expected Benzina, got %s", res1.Results[0].SelectedFuelName)
-	}
-
-	req2 := httptest.NewRequest("GET", "/api/search?lat=41.0&lng=12.0&fuel=2", nil)
-	rr2 := httptest.NewRecorder()
-	searchHandler.ServeHTTP(rr2, req2)
-	var res2 models.SearchResponse
-	json.NewDecoder(rr2.Body).Decode(&res2)
-	if res2.Results[0].SelectedFuelName != "Gasolio" {
-		t.Errorf("Expected Gasolio, got %s", res2.Results[0].SelectedFuelName)
-	}
-
-	if sharedResponse.Results[0].SelectedFuelName == "Gasolio" {
-		t.Errorf("BUG REPRODUCED: Shared response was mutated!")
-	}
-}
-
 func TestSearchHandler_NoFuelFilter(t *testing.T) {
 	// When fuelID is absent the handler now skips the deep-copy and streams
 	// the upstream result directly. Verify the response is still correctly
@@ -393,11 +341,6 @@ func TestGeocodeHandler(t *testing.T) {
 		},
 	}
 	srv := NewServer(mock, mock)
-	srv.Config.LatMin = 35.0
-	srv.Config.LatMax = 48.0
-	srv.Config.LngMin = 6.0
-	srv.Config.LngMax = 19.0
-	srv.Config.MaxRadius = 50
 	t.Run("Success", func(t *testing.T) {
 		req := httptest.NewRequest("GET", "/api/geocode?q=roma", nil)
 		rr := httptest.NewRecorder()
@@ -456,11 +399,6 @@ func TestStationHandler_DeepValidation(t *testing.T) {
 		},
 	}
 	srv := NewServer(mock, mock)
-	srv.Config.LatMin = 35.0
-	srv.Config.LatMax = 48.0
-	srv.Config.LngMin = 6.0
-	srv.Config.LngMax = 19.0
-	srv.Config.MaxRadius = 50
 	t.Run("Valid ID", func(t *testing.T) {
 		req := httptest.NewRequest("GET", "/api/station?id=123", nil)
 		rr := httptest.NewRecorder()

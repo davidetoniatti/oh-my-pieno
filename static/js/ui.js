@@ -303,7 +303,6 @@ export function refreshBrandOptions() {
   const allOpt = document.createElement("option");
   allOpt.value = "";
   allOpt.textContent = t("brand_all");
-  allOpt.setAttribute("data-i18n", "brand_all");
   select.appendChild(allOpt);
 
   for (const name of displayNames) {
@@ -330,7 +329,6 @@ export function applyThemeByMode(mode) {
   }
 
   document.documentElement.setAttribute("data-theme", activeTheme);
-  document.documentElement.setAttribute("data-theme-mode", mode);
 }
 
 export function setTheme(mode) {

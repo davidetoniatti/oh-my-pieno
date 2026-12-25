@@ -3,21 +3,17 @@ const FOCUSABLE_SELECTOR = 'button, [href], [tabindex]:not([tabindex="-1"])';
 // Matches the overlay fade-out duration in style.css.
 const FADE_OUT_MS = 300;
 
-export function createModal({ id, ariaLabel, onClose, className = "" }) {
+export function createModal({ id, titleId, onClose, className = "" }) {
   const previouslyFocused = document.activeElement;
 
   const overlay = document.createElement("div");
   overlay.id = id;
-  // Note: overlay styling (inset 0, z-index, etc) should be in CSS
-  // We'll use the existing patterns from style.css
 
   const modal = document.createElement("div");
   modal.className = `tutorial-modal ${className}`;
   modal.setAttribute("role", "dialog");
   modal.setAttribute("aria-modal", "true");
-  if (ariaLabel) {
-    modal.setAttribute("aria-labelledby", ariaLabel);
-  }
+  modal.setAttribute("aria-labelledby", titleId);
   modal.tabIndex = -1;
 
   overlay.appendChild(modal);
@@ -48,10 +44,10 @@ export function createModal({ id, ariaLabel, onClose, className = "" }) {
   };
 
   const onKeydown = (e) => {
-    if (!overlay.isConnected) return;
-    
     if (e.key === "Escape") {
       e.preventDefault();
+      // The page's own Escape handling must not also close what is underneath.
+      e.stopPropagation();
       close();
       return;
     }
@@ -59,7 +55,6 @@ export function createModal({ id, ariaLabel, onClose, className = "" }) {
     if (e.key === "Tab") {
       const focusables = Array.from(modal.querySelectorAll(FOCUSABLE_SELECTOR));
       const visible = focusables.filter(el => {
-        // Simple visibility check
         return !el.classList.contains("hidden") && el.offsetParent !== null;
       });
 

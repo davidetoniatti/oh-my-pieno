@@ -33,8 +33,8 @@ export const HISTORY_CONFIG = {
   MAX_SIZE: 10,
 };
 
-// The /api/fuels endpoint returns this exact list (hardcoded server-side per
-// invariant #8). Mirroring it here avoids a network round-trip on every page
+// The /api/fuels endpoint returns this exact list, hardcoded server-side.
+// Mirroring it here avoids a network round-trip on every page
 // load. Keep in sync with internal/api/client.go:GetFuels.
 export const FUELS = [
   { id: 1, name: "Benzina" },
@@ -70,8 +70,6 @@ const ICON_SEARCH =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>';
 const ICON_FILTER =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/></svg>';
-const ICON_HISTORY =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="9"/></svg>';
 const ICON_LOCATE =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3" /></svg>';
 const ICON_SETTINGS =

@@ -1,4 +1,4 @@
-import { state, addToHistory, updateURL } from "./state.js";
+import { state, addToHistory } from "./state.js";
 import { t } from "./i18n.js";
 import { escapeHtml } from "./formatters.js";
 import { elements, isMobileView } from "./dom.js";
@@ -10,7 +10,6 @@ import {
 import {
   syncMarkers,
   selectMarker,
-  setUserLocationMarker,
 } from "./map.js";
 import {
   closePanelUI,
@@ -21,10 +20,7 @@ import {
   refreshBrandOptions,
 } from "./ui.js";
 import { checkTutorial } from "./tutorial.js";
-import {
-  MAP_CONFIG,
-  BRAND_CONFIG,
-} from "./constants.js";
+import { MAP_CONFIG } from "./constants.js";
 
 let firstSearchDone = false;
 // Identifies the latest openStationById call; closing the panel or opening
@@ -95,7 +91,7 @@ export async function performSearch(lat, lng, { keepPanel = false } = {}) {
       state.stationsById.set(String(s.id), s);
     }
     state.lastSearchCenter = L.latLng(lat, lng);
-    state.lastSearchZoom = state.map?.getZoom() ?? null;
+    state.lastSearchZoom = state.map.getZoom();
     refreshBrandOptions();
     syncMarkers();
 
@@ -162,7 +158,7 @@ function focusMapOnStation(station) {
 
   let target = [lat, lng];
   if (!isMobileView()) {
-    const panelWidth = elements.panel?.offsetWidth ?? 0;
+    const panelWidth = elements.panel.offsetWidth;
     if (panelWidth > 0) {
       const shifted = state.map
         .project([lat, lng], zoom)

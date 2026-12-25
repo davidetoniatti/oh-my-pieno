@@ -31,7 +31,6 @@ type rateLimiter struct {
 	limiters   map[string]*ipLimiter
 	trustProxy bool
 	stopCh     chan struct{}
-	once       sync.Once
 }
 
 func newRateLimiter(trustProxy bool) *rateLimiter {
@@ -45,7 +44,7 @@ func newRateLimiter(trustProxy bool) *rateLimiter {
 }
 
 func (rl *rateLimiter) stop() {
-	rl.once.Do(func() { close(rl.stopCh) })
+	close(rl.stopCh)
 }
 
 func (rl *rateLimiter) allow(key string) bool {

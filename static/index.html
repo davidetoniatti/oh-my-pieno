@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title data-i18n="title">Fuel Prices</title>
+    <title data-i18n="title">OhMyPieno</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="/manifest.json" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -12,9 +12,8 @@
       content="black-translucent"
     />
     <meta name="theme-color" content="#ffffff" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link
-      href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <link
@@ -24,12 +23,23 @@
     <link rel="stylesheet" href="/css/style.css" />
   </head>
   <body>
+    <svg hidden>
+      <symbol
+        id="icon-close"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.5"
+        stroke-linecap="round"
+      >
+        <path d="M18 6 6 18M6 6l12 12" />
+      </symbol>
+    </svg>
     <div id="app">
-      <!-- Top Bar -->
       <header id="topbar">
         <div id="logo-container">
           <div id="logo">
-            <span class="logo-text">OHMY<em>PIENO</em></span>
+            <span>OHMY<em>PIENO</em></span>
           </div>
           <span class="beta-tag">BETA</span>
         </div>
@@ -118,7 +128,6 @@
 
       <div id="mobileControlsSlot"></div>
 
-      <!-- Map -->
       <div id="map-container">
         <div id="map"></div>
         <button id="searchHereBtn" class="hidden" data-i18n="search_here">
@@ -157,26 +166,9 @@
           type="button"
           aria-label="Close details"
         >
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
-          </svg>
+          <svg width="20" height="20"><use href="#icon-close" /></svg>
         </button>
-        <div id="panelContent" class="scrollable-content">
-          <div class="panel-loading">
-            <div class="spinner"></div>
-            <p data-i18n="loading_details">Loading details...</p>
-          </div>
-        </div>
+        <div id="panelContent" class="scrollable-content"></div>
       </div>
 
       <div id="historyPanel" class="hidden">
@@ -189,19 +181,7 @@
           type="button"
           aria-label="Close history"
         >
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
-          </svg>
+          <svg width="20" height="20"><use href="#icon-close" /></svg>
         </button>
         <div id="historyPanelContent" class="scrollable-content">
           <div class="section-title" data-i18n="recent_title">
@@ -211,7 +191,6 @@
         </div>
       </div>
 
-      <!-- Favorites Panel -->
       <div id="favoritesPanel" class="hidden">
         <div class="sheet-header">
           <div class="sheet-handle"></div>
@@ -222,19 +201,7 @@
           type="button"
           aria-label="Close favorites"
         >
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
-          </svg>
+          <svg width="20" height="20"><use href="#icon-close" /></svg>
         </button>
         <div id="favoritesPanelContent" class="scrollable-content">
           <div class="section-title" data-i18n="favorites_title">

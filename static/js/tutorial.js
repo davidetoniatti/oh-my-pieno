@@ -14,7 +14,6 @@ export function startTutorial() {
 
   const dotsContainer = document.createElement("div");
   dotsContainer.className = "tutorial-progress";
-  dotsContainer.id = "tutorial-dots";
 
   const iconBox = document.createElement("div");
   iconBox.className = "tutorial-icon";
@@ -31,7 +30,6 @@ export function startTutorial() {
   actions.className = "tutorial-actions";
 
   const backBtn = document.createElement("button");
-  backBtn.id = "tutorial-back";
   backBtn.type = "button";
   backBtn.className = "btn-text";
 
@@ -39,12 +37,10 @@ export function startTutorial() {
   spacer.className = "spacer";
 
   const skipBtn = document.createElement("button");
-  skipBtn.id = "tutorial-skip";
   skipBtn.type = "button";
   skipBtn.className = "btn-text";
 
   const nextBtn = document.createElement("button");
-  nextBtn.id = "tutorial-next";
   nextBtn.type = "button";
   nextBtn.className = "btn-primary";
 
@@ -101,7 +97,7 @@ export function startTutorial() {
 
   const { modal, close } = createModal({
     id: "tutorial-overlay",
-    ariaLabel: "tutorial-title",
+    titleId: "tutorial-title",
     onClose: () => {
       clearHighlights();
       appEvents.removeEventListener(APP_EVENT_TYPES.LANGUAGE_CHANGE, updateUI);

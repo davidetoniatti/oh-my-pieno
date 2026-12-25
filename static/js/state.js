@@ -55,7 +55,6 @@ export function addToHistory(station) {
     address: station.address || previous?.address,
     location: station.location || previous?.location,
     latestDate,
-    timestamp: Date.now(),
   };
 
   state.history = [
@@ -118,25 +117,19 @@ export function getStateFromURL() {
 }
 
 export function updateURL() {
-  const params = new URLSearchParams();
-
-  if (state.map) {
-    const center = state.map.getCenter();
-    params.set("lat", center.lat.toFixed(6));
-    params.set("lng", center.lng.toFixed(6));
-    params.set("zoom", state.map.getZoom());
-  }
-
-  if (state.selectedFuelId) {
-    params.set("fuel", state.selectedFuelId);
-  }
-
-  if (state.selectedBrand) {
-    params.set("brand", state.selectedBrand);
-  }
-
+  const center = state.map.getCenter();
+  const params = new URLSearchParams({
+    lat: center.lat.toFixed(6),
+    lng: center.lng.toFixed(6),
+    zoom: state.map.getZoom(),
+    fuel: state.selectedFuelId,
+  });
+  if (state.selectedBrand) params.set("brand", state.selectedBrand);
   params.set("radius", state.radius);
 
-  const newRelativePathQuery = `${window.location.pathname}?${params.toString()}`;
-  window.history.replaceState(null, "", newRelativePathQuery);
+  window.history.replaceState(
+    null,
+    "",
+    `${window.location.pathname}?${params.toString()}`,
+  );
 }

@@ -172,6 +172,11 @@ export function t(key, params = {}) {
   return text;
 }
 
+// Fuels without a translation keep their upstream name.
+export function fuelLabel(name) {
+  return translations[state.lang][`fuel_${name.toLowerCase()}`] || name;
+}
+
 export function hasLocale(lang) {
   return lang in translations;
 }

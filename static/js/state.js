@@ -1,5 +1,6 @@
 import { readStorage, writeStorage } from "./storage.js";
 import { SEARCH_CONFIG, HISTORY_CONFIG, STORAGE_KEYS } from "./constants.js";
+import { latestInsertDate } from "./formatters.js";
 
 function getJSONFromStorage(key, defaultValue) {
   try {
@@ -37,19 +38,12 @@ export function addToHistory(station) {
   const stationId = String(station.id);
   const previous = state.history.find((item) => String(item.id) === stationId);
 
-  let latestDate = previous?.latestDate || null;
-  for (const f of station.fuels || []) {
-    if (f.insertDate && (!latestDate || f.insertDate > latestDate)) {
-      latestDate = f.insertDate;
-    }
-  }
-
   const nextEntry = {
     id: stationId,
     brand: station.brand || previous?.brand,
     address: station.address || previous?.address,
     location: station.location || previous?.location,
-    latestDate,
+    latestDate: latestInsertDate(station.fuels, previous?.latestDate),
   };
 
   state.history = [
@@ -72,19 +66,12 @@ export function toggleFavorite(station) {
     state.favorites = state.favorites.filter((f) => String(f.id) !== stationId);
   } else {
     // Extract only necessary data for the list
-    let latestDate = null;
-    for (const f of station.fuels || []) {
-      if (f.insertDate && (!latestDate || f.insertDate > latestDate)) {
-        latestDate = f.insertDate;
-      }
-    }
-
     state.favorites.push({
       id: stationId,
       brand: station.brand,
       address: station.address,
       location: station.location,
-      latestDate,
+      latestDate: latestInsertDate(station.fuels),
     });
   }
 

@@ -13,7 +13,6 @@ import {
 } from "./map.js";
 import {
   closePanelUI,
-  closeCollectionPanelUI,
   renderPanel,
   showToast,
   renderStationList,
@@ -30,28 +29,25 @@ let openRequest = 0;
 export function closePanel() {
   openRequest++;
   cancelStationDetails();
-  closePanelUI();
+  closePanelUI(elements.panel);
   state.currentStationData = null;
   selectMarker(null);
 }
 
-export function toggleCollectionPanel(panel, toggleBtn, renderFn) {
+function toggleCollectionPanel(panel, toggleBtn, renderFn) {
   const isHidden = panel.classList.contains("hidden");
 
   if (isHidden) {
     closePanel();
-    if (panel === elements.historyPanel) {
-      closeCollectionPanelUI(elements.favoritesPanel, elements.favoritesToggle);
-    } else if (panel === elements.favoritesPanel) {
-      closeCollectionPanelUI(elements.historyPanel, elements.historyToggle);
-    }
+    closeHistoryPanel();
+    closeFavoritesPanel();
 
     renderFn();
     panel.classList.remove("hidden");
     if (isMobileView()) panel.classList.add("peek");
     toggleBtn.classList.add("active");
   } else {
-    closeCollectionPanelUI(panel, toggleBtn);
+    closePanelUI(panel, toggleBtn);
   }
 }
 
@@ -68,11 +64,11 @@ export function toggleFavoritesPanel() {
 }
 
 export function closeHistoryPanel() {
-  closeCollectionPanelUI(elements.historyPanel, elements.historyToggle);
+  closePanelUI(elements.historyPanel, elements.historyToggle);
 }
 
 export function closeFavoritesPanel() {
-  closeCollectionPanelUI(elements.favoritesPanel, elements.favoritesToggle);
+  closePanelUI(elements.favoritesPanel, elements.favoritesToggle);
 }
 
 export async function performSearch(lat, lng, { keepPanel = false } = {}) {

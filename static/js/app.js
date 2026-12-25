@@ -1,5 +1,5 @@
 import { state, getStateFromURL, updateURL, toggleFavorite } from "./state.js";
-import { hasLocale, t } from "./i18n.js";
+import { hasLocale, fuelLabel, t } from "./i18n.js";
 import { geocodeAddress } from "./api.js";
 import { initMap, syncMarkers, setUserLocationMarker } from "./map.js";
 import {
@@ -131,13 +131,9 @@ function locateUser(shouldSearch, onError) {
 }
 
 function loadFuels(urlFuelId) {
-  elements.fuelSelect.innerHTML = FUELS
-    .map((f) => {
-      const label = t(`fuel_${f.name.toLowerCase()}`);
-      const name = label.startsWith("fuel_") ? f.name : label;
-      return `<option value="${f.id}">${name}</option>`;
-    })
-    .join("");
+  elements.fuelSelect.innerHTML = FUELS.map(
+    (f) => `<option value="${f.id}">${fuelLabel(f.name)}</option>`,
+  ).join("");
 
   const savedFuel = parseInt(readStorage(STORAGE_KEYS.FUEL), 10);
   const defaultFuelId = urlFuelId || savedFuel;

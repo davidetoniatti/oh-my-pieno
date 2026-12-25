@@ -1,6 +1,11 @@
 import { state, isFavorite } from "./state.js";
-import { t } from "./i18n.js";
-import { escapeHtml, timeAgo, getDistance } from "./formatters.js";
+import { t, fuelLabel } from "./i18n.js";
+import {
+  escapeHtml,
+  timeAgo,
+  getDistanceKm,
+  latestInsertDate,
+} from "./formatters.js";
 import { TIMEOUTS, BRAND_CONFIG, STORAGE_KEYS } from "./constants.js";
 import { elements, isMobileView } from "./dom.js";
 import { writeStorage } from "./storage.js";
@@ -54,16 +59,10 @@ export function showToast(msg, type = "info") {
   }, TIMEOUTS.TOAST_MS);
 }
 
-export function closePanelUI() {
-  elements.panel.classList.add("hidden");
-  elements.panel.classList.remove("peek", "full");
-  elements.map.classList.remove("has-selection");
-}
-
-export function closeCollectionPanelUI(panel, toggleBtn) {
+export function closePanelUI(panel, toggleBtn) {
   panel.classList.add("hidden");
   panel.classList.remove("peek", "full");
-  if (toggleBtn) toggleBtn.classList.remove("active");
+  toggleBtn?.classList.remove("active");
 }
 
 export function bindCollectionEvents(listEl, onSelect) {
@@ -82,6 +81,25 @@ export function bindCollectionEvents(listEl, onSelect) {
   });
 }
 
+function renderAddressBlock({ address, location }, latestDate) {
+  const mapsUrl = location
+    ? `https://www.google.com/maps/search/?api=1&query=${location.lat},${location.lng}`
+    : "#";
+  const distance =
+    state.userLocation && location
+      ? getDistanceKm(state.userLocation, location).toFixed(1)
+      : null;
+  return `
+      <div class="station-address-container">
+        <div class="station-address">${escapeHtml(address || t("addr_not_available"))}</div>
+        <a href="${mapsUrl}" target="_blank" rel="noopener" class="station-map-link">
+          ${t("open_in_map")}
+        </a>
+      </div>
+      ${latestDate ? `<div class="station-update">${t("last_update", { time: timeAgo(latestDate) })}</div>` : ""}
+      ${distance ? `<div class="station-distance">${t("distance_from_pos", { d: distance })}</div>` : ""}`;
+}
+
 export function renderStationList(items, listEl, emptyKey) {
   if (items.length === 0) {
     listEl.innerHTML = `<li class="empty-msg">${t(emptyKey)}</li>`;
@@ -90,32 +108,13 @@ export function renderStationList(items, listEl, emptyKey) {
 
   listEl.innerHTML = items
     .map((entry) => {
-      const mapsUrl = entry.location
-        ? `https://www.google.com/maps/search/?api=1&query=${entry.location.lat},${entry.location.lng}`
-        : "#";
-      const dist =
-        state.userLocation && entry.location
-          ? getDistance(
-              state.userLocation.lat,
-              state.userLocation.lng,
-              entry.location.lat,
-              entry.location.lng,
-            )
-          : null;
       const locAttrs = entry.location
         ? ` data-lat="${entry.location.lat}" data-lng="${entry.location.lng}"`
         : "";
       return `
     <li class="station-item" data-id="${entry.id}"${locAttrs}>
       <button type="button" class="station-brand">${escapeHtml(entry.brand || t("nd"))}</button>
-      <div class="station-address-container">
-        <div class="station-address">${escapeHtml(entry.address || t("addr_not_available"))}</div>
-        <a href="${mapsUrl}" target="_blank" rel="noopener" class="station-map-link">
-          ${t("open_in_map")}
-        </a>
-      </div>
-      ${entry.latestDate ? `<div class="station-update">${t("last_update", { time: timeAgo(entry.latestDate) })}</div>` : ""}
-      ${dist !== null ? `<div class="station-distance">${t("distance_from_pos", { d: dist.toFixed(1) })}</div>` : ""}
+      ${renderAddressBlock(entry, entry.latestDate)}
     </li>
   `;
     })
@@ -123,14 +122,12 @@ export function renderStationList(items, listEl, emptyKey) {
 }
 
 function renderFuelRow(name, selfPrice, servedPrice) {
-  const label = t(`fuel_${name.toLowerCase()}`);
-  const displayName = label.startsWith("fuel_") ? name : label;
   const selfText = selfPrice !== Infinity ? selfPrice.toFixed(3) : "--.---";
   const servedText =
     servedPrice !== Infinity ? servedPrice.toFixed(3) : "--.---";
   return `
     <div class="fuel-row">
-      <span class="fuel-name">${escapeHtml(displayName)}</span>
+      <span class="fuel-name">${escapeHtml(fuelLabel(name))}</span>
       <div class="fuel-prices-combined">
         <div class="price-group">
           <span class="price-label">${t("price_self")}</span>
@@ -175,7 +172,6 @@ export function renderPanel(station) {
 
   const isFav = isFavorite(station.id);
   const fuelMap = new Map();
-  let latestDate = null;
 
   (station.fuels || []).forEach((f) => {
     const key = f.name || "Fuel";
@@ -189,31 +185,12 @@ export function renderPanel(station) {
     } else if (!f.isSelf && f.price < entry.servedMin) {
       entry.servedMin = f.price;
     }
-
-    if (f.insertDate && (!latestDate || f.insertDate > latestDate)) {
-      latestDate = f.insertDate;
-    }
   });
 
   let fuelHtml = "";
   for (const [name, entry] of fuelMap.entries()) {
     fuelHtml += renderFuelRow(name, entry.selfMin, entry.servedMin);
   }
-
-  const addr = station.address || t("addr_not_available");
-  const mapsUrl = station.location
-    ? `https://www.google.com/maps/search/?api=1&query=${station.location.lat},${station.location.lng}`
-    : "#";
-
-  const dist =
-    state.userLocation && station.location
-      ? getDistance(
-          state.userLocation.lat,
-          state.userLocation.lng,
-          station.location.lat,
-          station.location.lng,
-        )
-      : null;
 
   elements.panelContent.innerHTML = `
     <div class="station-header">
@@ -225,14 +202,7 @@ export function renderPanel(station) {
           </svg>
         </button>
       </div>
-      <div class="station-address-container">
-        <div class="station-address">${escapeHtml(addr)}</div>
-        <a href="${mapsUrl}" target="_blank" rel="noopener" class="station-map-link">
-          ${t("open_in_map")}
-        </a>
-      </div>
-      ${latestDate ? `<div class="station-update">${t("last_update", { time: timeAgo(latestDate) })}</div>` : ""}
-      ${dist !== null ? `<div class="station-distance">${t("distance_from_pos", { d: dist.toFixed(1) })}</div>` : ""}
+      ${renderAddressBlock(station, latestInsertDate(station.fuels))}
     </div>
 
     <div class="section-title">${t("fuel_prices")}</div>

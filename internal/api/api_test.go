@@ -28,12 +28,7 @@ func newTestClient(baseURL string) *Client {
 }
 
 func TestClient_GetFuels(t *testing.T) {
-	client := newTestClient("")
-
-	fuels, err := client.GetFuels(context.Background())
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	fuels := newTestClient("").GetFuels()
 
 	// The frontend mirrors this list in static/js/constants.js.
 	want := []models.FuelType{
@@ -153,7 +148,7 @@ func TestNominatimClient_RateLimitGatesOutboundOnly(t *testing.T) {
 	if err != nil {
 		t.Fatalf("cached lookup should bypass the limiter, got: %v", err)
 	}
-	if res, ok := got.([]any); !ok || len(res) != 1 {
+	if len(got) != 1 {
 		t.Fatalf("unexpected cached result: %#v", got)
 	}
 
@@ -161,22 +156,6 @@ func TestNominatimClient_RateLimitGatesOutboundOnly(t *testing.T) {
 	// reach the (hardcoded, real) Nominatim URL.
 	if _, err := client.Geocode(context.Background(), "milano", ""); !errors.Is(err, ErrRateLimited) {
 		t.Fatalf("expected ErrRateLimited for uncached over-budget query, got: %v", err)
-	}
-}
-
-func TestCache_Expiration(t *testing.T) {
-	c := cache.New[any]()
-	c.Set("key", "value", 100*time.Millisecond)
-
-	val, found := c.Get("key")
-	if !found || val != "value" {
-		t.Fatal("expected to find value")
-	}
-
-	time.Sleep(150 * time.Millisecond)
-	_, found = c.Get("key")
-	if found {
-		t.Fatal("expected value to be expired")
 	}
 }
 
@@ -196,7 +175,7 @@ func TestNominatimClient_CachesResults(t *testing.T) {
 
 	for range 2 {
 		got, err := client.Geocode(context.Background(), "roma", "it")
-		if res, ok := got.([]any); err != nil || !ok || len(res) != 1 {
+		if err != nil || len(got) != 1 {
 			t.Fatalf("unexpected result: %#v (err %v)", got, err)
 		}
 	}
@@ -282,8 +261,7 @@ func TestClient_SingleflightCancellation(t *testing.T) {
 	}()
 
 	// Small sleep to ensure the second goroutine joined the flight before
-	// cancelling the leader. Replacing this with a channel barrier is on
-	// the roadmap.
+	// cancelling the leader.
 	time.Sleep(20 * time.Millisecond)
 	cancel1()
 

@@ -16,16 +16,17 @@ import (
 // reject absurd input.
 const maxStationID = 100_000_000
 
+// Search limits: a box around Italy, and radii in km.
+const (
+	latMin, latMax = 35.0, 48.0
+	lngMin, lngMax = 6.0, 19.0
+	defaultRadius  = 5
+	maxRadius      = 50
+)
+
 type Server struct {
 	Client   api.StationProvider
 	Geocoder api.Geocoder
-	Config   struct {
-		LatMin    float64
-		LatMax    float64
-		LngMin    float64
-		LngMax    float64
-		MaxRadius int
-	}
 }
 
 func NewServer(client api.StationProvider, geocoder api.Geocoder) *Server {
@@ -35,13 +36,52 @@ func NewServer(client api.StationProvider, geocoder api.Geocoder) *Server {
 	}
 }
 
-func (s *Server) SearchHandler(w http.ResponseWriter, r *http.Request) {
-	lat, _ := r.Context().Value(LatKey).(float64)
-	lng, _ := r.Context().Value(LngKey).(float64)
-	radius, _ := r.Context().Value(RadiusKey).(int)
+// GetOnly rejects every other method. Method patterns on the mux would not:
+// the catch-all "/" route would answer those requests instead.
+func (s *Server) GetOnly(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			w.Header().Set("Allow", "GET")
+			s.handleError(w, http.StatusMethodNotAllowed, "method not allowed", nil)
+			return
+		}
+		next(w, r)
+	}
+}
 
-	fuelIDStr := r.URL.Query().Get("fuel")
-	fuelID, _ := strconv.Atoi(fuelIDStr)
+// parseCoord accepts a number within [min, max]. The comparison is written so
+// that NaN, for which every comparison is false, is rejected too.
+func parseCoord(s string, min, max float64) (float64, bool) {
+	v, err := strconv.ParseFloat(s, 64)
+	return v, err == nil && v >= min && v <= max
+}
+
+func (s *Server) SearchHandler(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	if q.Get("lat") == "" || q.Get("lng") == "" {
+		s.handleError(w, http.StatusBadRequest, "lat and lng are required", nil)
+		return
+	}
+	lat, ok := parseCoord(q.Get("lat"), latMin, latMax)
+	if !ok {
+		s.handleError(w, http.StatusBadRequest, "invalid or out of range lat", nil)
+		return
+	}
+	lng, ok := parseCoord(q.Get("lng"), lngMin, lngMax)
+	if !ok {
+		s.handleError(w, http.StatusBadRequest, "invalid or out of range lng", nil)
+		return
+	}
+	radius, _ := strconv.Atoi(q.Get("radius"))
+	if radius <= 0 {
+		radius = defaultRadius
+	}
+	if radius > maxRadius {
+		s.handleError(w, http.StatusBadRequest, "radius too large", nil)
+		return
+	}
+
+	fuelID, _ := strconv.Atoi(q.Get("fuel"))
 
 	result, err := s.Client.SearchZone(r.Context(), lat, lng, radius)
 	if err != nil {
@@ -61,16 +101,11 @@ func (s *Server) SearchHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	response := models.SearchResponse{
+	s.writeJSON(w, models.SearchResponse{
 		Success: result.Success,
 		Center:  result.Center,
 		Results: results,
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(response); err != nil {
-		slog.Error("json encode error", "error", err)
-	}
+	})
 }
 
 func (s *Server) writeJSON(w http.ResponseWriter, data any) {
@@ -85,7 +120,7 @@ func (s *Server) calculateSelectedPrice(station *models.GasStation, fuelID int) 
 	var fuelName string
 
 	for _, f := range station.Fuels {
-		if !s.isFuelMatch(f, fuelID) {
+		if f.FuelID != fuelID {
 			continue
 		}
 
@@ -97,17 +132,7 @@ func (s *Server) calculateSelectedPrice(station *models.GasStation, fuelID int) 
 	return bestPrice, fuelName
 }
 
-func (s *Server) isFuelMatch(f models.Fuel, fuelID int) bool {
-	// We use the FuelID provided by the upstream API to match exactly.
-	return f.FuelID == fuelID
-}
-
 func (s *Server) StationHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		w.Header().Set("Allow", "GET")
-		s.handleError(w, http.StatusMethodNotAllowed, "method not allowed", nil)
-		return
-	}
 	idStr := r.URL.Query().Get("id")
 	if idStr == "" {
 		s.handleError(w, http.StatusBadRequest, "id required", nil)
@@ -127,25 +152,10 @@ func (s *Server) StationHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) FuelsHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		w.Header().Set("Allow", "GET")
-		s.handleError(w, http.StatusMethodNotAllowed, "method not allowed", nil)
-		return
-	}
-	fuels, err := s.Client.GetFuels(r.Context())
-	if err != nil {
-		s.handleError(w, http.StatusBadGateway, "upstream service error", err)
-		return
-	}
-	s.writeJSON(w, fuels)
+	s.writeJSON(w, s.Client.GetFuels())
 }
 
 func (s *Server) GeocodeHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		w.Header().Set("Allow", "GET")
-		s.handleError(w, http.StatusMethodNotAllowed, "method not allowed", nil)
-		return
-	}
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	if q == "" {
 		s.handleError(w, http.StatusBadRequest, "query required", nil)

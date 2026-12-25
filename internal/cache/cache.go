@@ -40,10 +40,7 @@ func NewWithSize[T any](maxSize int) *Cache[T] {
 }
 
 func (c *Cache[T]) Set(key string, value T, duration time.Duration) {
-	var expiration int64
-	if duration > 0 {
-		expiration = time.Now().Add(duration).UnixNano()
-	}
+	expiration := time.Now().Add(duration).UnixNano()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
@@ -73,7 +70,7 @@ func (c *Cache[T]) Get(key string) (T, bool) {
 		return zero, false
 	}
 
-	if it.expiration > 0 && time.Now().UnixNano() > it.expiration {
+	if time.Now().UnixNano() > it.expiration {
 		c.removeItem(it)
 		var zero T
 		return zero, false
@@ -116,7 +113,7 @@ func (c *Cache[T]) janitor() {
 			for e := c.lru.Back(); e != nil; {
 				prev := e.Prev()
 				it := e.Value.(*item[T])
-				if it.expiration > 0 && now > it.expiration {
+				if now > it.expiration {
 					c.removeItem(it)
 				}
 				e = prev

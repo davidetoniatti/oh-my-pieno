@@ -37,17 +37,12 @@ func New(cfg *Config, staticFiles fs.FS) *App {
 	apiClient := api.NewClient(cfg.BaseURL, stationsCache, detailsCache)
 	geocodeClient := api.NewNominatimClient(geocodeCache)
 	h := handlers.NewServer(apiClient, geocodeClient)
-	h.Config.LatMin = cfg.LatMin
-	h.Config.LatMax = cfg.LatMax
-	h.Config.LngMin = cfg.LngMin
-	h.Config.LngMax = cfg.LngMax
-	h.Config.MaxRadius = cfg.MaxRadius
 
 	mux := http.NewServeMux()
-	mux.Handle("/api/search", h.ValidateSearchMiddleware(http.HandlerFunc(h.SearchHandler)))
-	mux.HandleFunc("/api/station", h.StationHandler)
-	mux.HandleFunc("/api/fuels", h.FuelsHandler)
-	mux.HandleFunc("/api/geocode", h.GeocodeHandler)
+	mux.HandleFunc("/api/search", h.GetOnly(h.SearchHandler))
+	mux.HandleFunc("/api/station", h.GetOnly(h.StationHandler))
+	mux.HandleFunc("/api/fuels", h.GetOnly(h.FuelsHandler))
+	mux.HandleFunc("/api/geocode", h.GetOnly(h.GeocodeHandler))
 
 	// fs.Sub only fails on a malformed path, and this one is constant.
 	sub, _ := fs.Sub(staticFiles, "static")

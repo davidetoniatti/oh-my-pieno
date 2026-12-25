@@ -27,7 +27,7 @@ const (
 type StationProvider interface {
 	SearchZone(ctx context.Context, lat, lng float64, radius int) (*models.SearchResponse, error)
 	GetServiceArea(ctx context.Context, id int) (*models.GasStation, error)
-	GetFuels(ctx context.Context) ([]models.FuelType, error)
+	GetFuels() []models.FuelType
 }
 
 type Client struct {
@@ -51,15 +51,15 @@ func NewClient(baseURL string, stations *cache.Cache[*models.SearchResponse], de
 	}
 }
 
-func (c *Client) doRequest(ctx context.Context, method, url string, body []byte) ([]byte, error) {
+func (c *Client) doRequest(ctx context.Context, method, path string, body []byte, out any) error {
 	var bodyReader io.Reader
 	if body != nil {
 		bodyReader = bytes.NewReader(body)
 	}
 
-	req, err := http.NewRequestWithContext(ctx, method, url, bodyReader)
+	req, err := http.NewRequestWithContext(ctx, method, c.BaseURL+path, bodyReader)
 	if err != nil {
-		return nil, err
+		return err
 	}
 
 	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; OhMyPienoApp/1.0)")
@@ -72,107 +72,57 @@ func (c *Client) doRequest(ctx context.Context, method, url string, body []byte)
 	resp, err := c.HTTPClient.Do(req)
 	obs.Record(ctx, time.Since(start))
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != 200 {
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorBytes))
-		return nil, fmt.Errorf("upstream returned %d: %s", resp.StatusCode, string(b))
+		return fmt.Errorf("upstream returned %d: %s", resp.StatusCode, string(b))
 	}
 
-	return io.ReadAll(io.LimitReader(resp.Body, maxUpstreamBytes))
+	return json.NewDecoder(io.LimitReader(resp.Body, maxUpstreamBytes)).Decode(out)
 }
 
 func (c *Client) SearchZone(ctx context.Context, lat, lng float64, radius int) (*models.SearchResponse, error) {
 	// Quantize coordinates to improve cache hits
 	qLat := math.Round(lat*10000) / 10000
 	qLng := math.Round(lng*10000) / 10000
+	key := fmt.Sprintf("%f:%f:%d", qLat, qLng, radius)
 
-	cacheKey := fmt.Sprintf("%f:%f:%d", qLat, qLng, radius)
-
-	if val, found := c.Stations.Get(cacheKey); found {
-		return val, nil
-	}
-
-	ch := c.sfGroup.DoChan(cacheKey, func() (any, error) {
-		payload := models.SearchRequest{
+	return cachedFetch(ctx, c.Stations, &c.sfGroup, key, 5*time.Minute, func(ctx context.Context) (*models.SearchResponse, error) {
+		body, err := json.Marshal(models.SearchRequest{
 			Points: []models.Location{{Lat: lat, Lng: lng}},
 			Radius: radius,
-		}
-		body, err := json.Marshal(payload)
+		})
 		if err != nil {
 			return nil, err
 		}
-
-		// WithoutCancel preserves context values (e.g. the obs.Timing
-		// tracker) while decoupling the shared upstream call from the
-		// leader's cancellation. HTTPClient.Timeout bounds the call.
-		respBody, err := c.doRequest(context.WithoutCancel(ctx), "POST", c.BaseURL+"/search/zone", body)
-		if err != nil {
+		var res models.SearchResponse
+		if err := c.doRequest(ctx, "POST", "/search/zone", body, &res); err != nil {
 			return nil, err
 		}
-
-		var searchRes models.SearchResponse
-		if err := json.Unmarshal(respBody, &searchRes); err != nil {
-			return nil, err
-		}
-
-		c.Stations.Set(cacheKey, &searchRes, 5*time.Minute)
-		return &searchRes, nil
+		return &res, nil
 	})
-
-	select {
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	case res := <-ch:
-		if res.Err != nil {
-			return nil, res.Err
-		}
-		return res.Val.(*models.SearchResponse), nil
-	}
 }
 
 func (c *Client) GetServiceArea(ctx context.Context, id int) (*models.GasStation, error) {
-	cacheKey := strconv.Itoa(id)
-	if val, found := c.Details.Get(cacheKey); found {
-		return val, nil
-	}
-
-	ch := c.sfGroup.DoChan(cacheKey, func() (any, error) {
-		url := fmt.Sprintf("%s/registry/servicearea/%d", c.BaseURL, id)
-		// See SearchZone for why this is WithoutCancel rather than ctx.
-		respBody, err := c.doRequest(context.WithoutCancel(ctx), "GET", url, nil)
-		if err != nil {
-			return nil, err
-		}
-
+	key := strconv.Itoa(id)
+	return cachedFetch(ctx, c.Details, &c.sfGroup, key, 10*time.Minute, func(ctx context.Context) (*models.GasStation, error) {
 		var station models.GasStation
-		if err := json.Unmarshal(respBody, &station); err != nil {
+		if err := c.doRequest(ctx, "GET", "/registry/servicearea/"+key, nil, &station); err != nil {
 			return nil, err
 		}
-
-		c.Details.Set(cacheKey, &station, 10*time.Minute)
 		return &station, nil
 	})
-
-	select {
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	case res := <-ch:
-		if res.Err != nil {
-			return nil, res.Err
-		}
-		return res.Val.(*models.GasStation), nil
-	}
 }
 
-func (c *Client) GetFuels(ctx context.Context) ([]models.FuelType, error) {
+func (c *Client) GetFuels() []models.FuelType {
 	return []models.FuelType{
 		{ID: 1, Name: "Benzina"},
 		{ID: 2, Name: "Gasolio"},
 		{ID: 3, Name: "HVO"},
 		{ID: 4, Name: "GPL"},
 		{ID: 5, Name: "Metano"},
-	}, nil
+	}
 }

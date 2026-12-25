@@ -32,18 +32,7 @@ func fakeStaticFS() fstest.MapFS {
 
 func newTestApp(t *testing.T) *App {
 	t.Helper()
-	cfg := &Config{
-		Port:         "0",
-		ReadTimeout:  2 * time.Second,
-		WriteTimeout: 2 * time.Second,
-		IdleTimeout:  2 * time.Second,
-		LatMin:       35.0,
-		LatMax:       48.0,
-		LngMin:       6.0,
-		LngMax:       19.0,
-		MaxRadius:    50,
-	}
-	app := New(cfg, fakeStaticFS())
+	app := New(&Config{}, fakeStaticFS())
 	t.Cleanup(app.Close)
 	return app
 }
@@ -121,6 +110,17 @@ func TestIntegration_SearchValidationPath(t *testing.T) {
 	}
 	if got := resp.Header.Get("Cache-Control"); !strings.Contains(got, "no-store") {
 		t.Errorf("Cache-Control on /api/search error: %q", got)
+	}
+}
+
+func TestIntegration_APIRejectsOtherMethods(t *testing.T) {
+	h := newTestApp(t).Handler()
+	for _, path := range []string{"/api/search", "/api/station", "/api/fuels", "/api/geocode"} {
+		rr := httptest.NewRecorder()
+		h.ServeHTTP(rr, httptest.NewRequest("POST", path, nil))
+		if rr.Code != http.StatusMethodNotAllowed || rr.Header().Get("Allow") != "GET" {
+			t.Errorf("POST %s: got status %d, Allow %q", path, rr.Code, rr.Header().Get("Allow"))
+		}
 	}
 }
 

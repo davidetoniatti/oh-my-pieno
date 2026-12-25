@@ -30,7 +30,7 @@ const (
 )
 
 type Geocoder interface {
-	Geocode(ctx context.Context, query, lang string) (any, error)
+	Geocode(ctx context.Context, query, lang string) ([]any, error)
 }
 
 type NominatimClient struct {
@@ -50,9 +50,8 @@ func NewNominatimClient(c *cache.Cache[[]any]) *NominatimClient {
 	}
 }
 
-func (c *NominatimClient) Geocode(ctx context.Context, query, lang string) (any, error) {
-	// Sanitize Accept-Language header to prevent log injection or abuse
-	// We only care about it/en/empty.
+func (c *NominatimClient) Geocode(ctx context.Context, query, lang string) ([]any, error) {
+	// Reduce Accept-Language to it/en/empty, to keep the cache key space small.
 	safeLang := ""
 	if len(lang) > 2 {
 		lang = lang[:2]
@@ -63,11 +62,7 @@ func (c *NominatimClient) Geocode(ctx context.Context, query, lang string) (any,
 
 	// Use a non-colliding separator \x00
 	cacheKey := fmt.Sprintf("%s\x00%s", query, safeLang)
-	if val, found := c.Cache.Get(cacheKey); found {
-		return val, nil
-	}
-
-	ch := c.sfGroup.DoChan(cacheKey, func() (any, error) {
+	return cachedFetch(ctx, c.Cache, &c.sfGroup, cacheKey, 24*time.Hour, func(ctx context.Context) ([]any, error) {
 		// Gate only the outbound call: cache hits and coalesced duplicates
 		// never reach here, so they don't consume the Nominatim budget.
 		if !c.limiter.Allow() {
@@ -78,10 +73,7 @@ func (c *NominatimClient) Geocode(ctx context.Context, query, lang string) (any,
 		u := fmt.Sprintf("https://nominatim.openstreetmap.org/search?format=json&q=%s&countrycodes=it&limit=5",
 			url.QueryEscape(query))
 
-		// WithoutCancel preserves context values (e.g. the obs.Timing
-		// tracker) while isolating the shared upstream call from the
-		// leader's cancellation. HTTPClient.Timeout still bounds it.
-		req, err := http.NewRequestWithContext(context.WithoutCancel(ctx), "GET", u, nil)
+		req, err := http.NewRequestWithContext(ctx, "GET", u, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -107,17 +99,6 @@ func (c *NominatimClient) Geocode(ctx context.Context, query, lang string) (any,
 			return nil, err
 		}
 
-		c.Cache.Set(cacheKey, results, 24*time.Hour)
 		return results, nil
 	})
-
-	select {
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	case res := <-ch:
-		if res.Err != nil {
-			return nil, res.Err
-		}
-		return res.Val, nil
-	}
 }

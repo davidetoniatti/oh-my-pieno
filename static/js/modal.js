@@ -1,5 +1,8 @@
 const FOCUSABLE_SELECTOR = 'button, [href], [tabindex]:not([tabindex="-1"])';
 
+// Matches the overlay fade-out duration in style.css.
+const FADE_OUT_MS = 300;
+
 export function createModal({ id, ariaLabel, onClose, className = "" }) {
   const previouslyFocused = document.activeElement;
 
@@ -20,7 +23,10 @@ export function createModal({ id, ariaLabel, onClose, className = "" }) {
   overlay.appendChild(modal);
   document.body.appendChild(overlay);
 
+  let closing = false;
   const close = () => {
+    if (closing) return;
+    closing = true;
     document.removeEventListener("keydown", onKeydown, true);
     overlay.classList.add("fade-out");
 
@@ -35,7 +41,9 @@ export function createModal({ id, ariaLabel, onClose, className = "" }) {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       remove();
     } else {
-      overlay.addEventListener("transitionend", remove, { once: true });
+      // Not transitionend: it never fires when the modal is closed while its
+      // opening animation is still running.
+      setTimeout(remove, FADE_OUT_MS);
     }
   };
 

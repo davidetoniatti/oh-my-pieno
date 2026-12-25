@@ -16,12 +16,6 @@ function focusSearch() {
 }
 
 function closeTopmost() {
-  const sugg = elements.searchSuggestions;
-  if (sugg && !sugg.classList.contains("hidden")) {
-    sugg.classList.add("hidden");
-    return true;
-  }
-
   if (!elements.panel.classList.contains("hidden")) {
     closePanel();
     return true;

@@ -96,9 +96,8 @@ export function cancelStationDetails() {
   details.cancel();
 }
 
-export function geocodeAddress(query, lang, signal) {
+export function geocodeAddress(query, lang) {
   return getJSON(`/api/geocode?q=${encodeURIComponent(query)}`, {
     headers: { "Accept-Language": lang },
-    signal,
   });
 }

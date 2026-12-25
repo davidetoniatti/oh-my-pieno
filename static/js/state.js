@@ -23,11 +23,6 @@ export const state = {
   selectedStationId: null,
   lang: "en",
   theme: "device",
-  requests: {
-    searchAbortController: null,
-    detailAbortController: null,
-    suggestAbortController: null,
-  },
   currentStationData: null,
   searchStarted: false,
   lastSearchCenter: null,

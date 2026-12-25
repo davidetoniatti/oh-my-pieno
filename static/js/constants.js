@@ -13,7 +13,6 @@ export const BREAKPOINTS = {
 
 export const TIMEOUTS = {
   GEO_MS: 10000,
-  SUGGESTIONS_DEBOUNCE_MS: 400,
   TOAST_MS: 3000,
 };
 

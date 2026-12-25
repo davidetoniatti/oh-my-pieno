@@ -109,7 +109,6 @@ export function resetSearchUI() {
   closePanel();
   closeHistoryPanel();
   closeFavoritesPanel();
-  elements.searchSuggestions.classList.add("hidden");
 }
 
 function showPanelLoading() {

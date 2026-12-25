@@ -69,8 +69,7 @@ func (c *NominatimClient) Geocode(ctx context.Context, query, lang string) ([]an
 			return nil, ErrRateLimited
 		}
 
-		// limit=5 to support suggestions.
-		u := fmt.Sprintf("https://nominatim.openstreetmap.org/search?format=json&q=%s&countrycodes=it&limit=5",
+		u := fmt.Sprintf("https://nominatim.openstreetmap.org/search?format=json&q=%s&countrycodes=it&limit=1",
 			url.QueryEscape(query))
 
 		req, err := http.NewRequestWithContext(ctx, "GET", u, nil)

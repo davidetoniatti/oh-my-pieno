@@ -232,32 +232,6 @@ function bindControls() {
 function bindAddressSearch() {
   const addressInput = elements.addressSearch;
   const searchBtn = elements.searchBtn;
-  const suggestionsBox = elements.searchSuggestions;
-  let debounceTimeout;
-
-  addressInput.addEventListener("input", () => {
-    clearTimeout(debounceTimeout);
-    debounceTimeout = setTimeout(
-      () => showSuggestions(addressInput, suggestionsBox),
-      TIMEOUTS.SUGGESTIONS_DEBOUNCE_MS,
-    );
-  });
-
-  suggestionsBox.addEventListener("click", (e) => {
-    const item = e.target.closest(".suggestion-item");
-    if (!item) return;
-    const lat = parseFloat(item.dataset.lat);
-    const lon = parseFloat(item.dataset.lon);
-    addressInput.value = item.textContent.trim();
-    state.map.setView([lat, lon], MAP_CONFIG.DEFAULT_ZOOM);
-    performSearch(lat, lon);
-    resetSearchUI();
-  });
-
-  document.addEventListener("click", (e) => {
-    if (!e.target.closest(".search-wrap"))
-      suggestionsBox.classList.add("hidden");
-  });
 
   const doSearch = async () => {
     const query = addressInput.value.trim();
@@ -281,39 +255,4 @@ function bindAddressSearch() {
   addressInput.addEventListener("keydown", (e) => {
     if (e.key === "Enter") doSearch();
   });
-}
-
-async function showSuggestions(input, box) {
-  const query = input.value.trim();
-  if (query.length < SEARCH_CONFIG.MIN_ADDRESS_LENGTH) {
-    box.classList.add("hidden");
-    return;
-  }
-  state.requests.suggestAbortController?.abort();
-  state.requests.suggestAbortController = new AbortController();
-  try {
-    const results = await geocodeAddress(
-      query,
-      state.lang,
-      state.requests.suggestAbortController.signal,
-    );
-    if (results?.length > 0) {
-      box.innerHTML = "";
-      for (const res of results) {
-        const item = document.createElement("button");
-        item.type = "button";
-        item.className = "suggestion-item";
-        item.dataset.lat = res.lat;
-        item.dataset.lon = res.lon;
-        item.textContent = res.display_name;
-        box.appendChild(item);
-      }
-      box.classList.remove("hidden");
-    } else {
-      box.classList.add("hidden");
-    }
-  } catch (err) {
-    if (err.name === "AbortError") return;
-    box.classList.add("hidden");
-  }
 }

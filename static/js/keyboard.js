@@ -61,6 +61,9 @@ export function bindKeyboardShortcuts() {
       return;
     }
 
+    // Leave browser shortcuts such as Ctrl+F and Ctrl+R alone.
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+
     const target = e.target;
     const isInput =
       target.tagName === "INPUT" ||

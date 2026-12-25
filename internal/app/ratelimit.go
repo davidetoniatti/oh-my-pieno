@@ -93,29 +93,35 @@ func (rl *rateLimiter) cleanup() {
 
 func (rl *rateLimiter) clientKey(r *http.Request) string {
 	if rl.trustProxy {
-		// Behind exactly one trusted proxy, the right-most X-Forwarded-For
-		// entry is the address our proxy observed and appended; everything to
-		// its left is client-supplied and forgeable. Trusting the left-most
-		// entry (as before) let a client set a fresh identity per request and
-		// bypass the limiter, so we take the right-most and require a valid IP.
-		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-			parts := strings.Split(xff, ",")
-			cand := strings.TrimSpace(parts[len(parts)-1])
-			if ip := net.ParseIP(cand); ip != nil {
-				return ip.String()
-			}
+		// Behind exactly one trusted proxy, the last X-Forwarded-For entry is
+		// the address our proxy observed; everything before it, on the same or
+		// on earlier header lines, is client-supplied and forgeable.
+		xff := strings.Join(r.Header.Values("X-Forwarded-For"), ",")
+		last := strings.TrimSpace(xff[strings.LastIndexByte(xff, ',')+1:])
+		if ip := net.ParseIP(last); ip != nil {
+			return ipKey(ip)
 		}
-		if xr := strings.TrimSpace(r.Header.Get("X-Real-IP")); xr != "" {
-			if ip := net.ParseIP(xr); ip != nil {
-				return ip.String()
-			}
+		if ip := net.ParseIP(strings.TrimSpace(r.Header.Get("X-Real-IP"))); ip != nil {
+			return ipKey(ip)
 		}
 	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		return r.RemoteAddr
 	}
+	if ip := net.ParseIP(host); ip != nil {
+		return ipKey(ip)
+	}
 	return host
+}
+
+// ipKey keys IPv6 clients by /64: one host usually controls the whole prefix
+// and could otherwise get a fresh budget from every address in it.
+func ipKey(ip net.IP) string {
+	if ip.To4() == nil {
+		ip = ip.Mask(net.CIDRMask(64, 128))
+	}
+	return ip.String()
 }
 
 func (rl *rateLimiter) middleware(next http.Handler) http.Handler {

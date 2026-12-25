@@ -118,9 +118,55 @@ func TestRateLimiter_TrustProxyHeaders(t *testing.T) {
 		t.Errorf("expected 429 despite forged X-Forwarded-For prefix, got %d", code)
 	}
 
+	// Some proxies append their entry as a separate header line instead of
+	// extending the client's one. The last line is still the trusted one.
+	req := httptest.NewRequest("GET", "/api/search", nil)
+	req.Header.Add("X-Forwarded-For", "1.2.3.4")
+	req.Header.Add("X-Forwarded-For", "198.51.100.5")
+	rr := httptest.NewRecorder()
+	handler.ServeHTTP(rr, req)
+	if rr.Code != http.StatusTooManyRequests {
+		t.Errorf("expected 429 despite forged X-Forwarded-For line, got %d", rr.Code)
+	}
+
 	// A genuinely different client (different right-most) is isolated.
 	if code := send("203.0.113.8"); code != http.StatusOK {
 		t.Errorf("expected 200 for a different client, got %d", code)
+	}
+}
+
+func TestRateLimiter_IgnoresProxyHeadersByDefault(t *testing.T) {
+	rl := newRateLimiter(false)
+	defer rl.stop()
+
+	req := httptest.NewRequest("GET", "/api/search", nil)
+	req.RemoteAddr = "192.0.2.1:12345"
+	req.Header.Set("X-Forwarded-For", "198.51.100.5")
+	req.Header.Set("X-Real-IP", "198.51.100.5")
+	if key := rl.clientKey(req); key != "192.0.2.1" {
+		t.Errorf("expected the peer address as key, got %q", key)
+	}
+}
+
+func TestRateLimiter_GroupsIPv6ByPrefix(t *testing.T) {
+	// A single IPv6 client usually controls a whole /64.
+	const samePrefix = "2001:db8:1:2:ffff::9"
+	for _, trustProxy := range []bool{false, true} {
+		rl := newRateLimiter(trustProxy)
+		defer rl.stop()
+		key := func(ip string) string {
+			req := httptest.NewRequest("GET", "/api/search", nil)
+			req.RemoteAddr = "[" + ip + "]:12345"
+			req.Header.Set("X-Forwarded-For", ip)
+			return rl.clientKey(req)
+		}
+
+		if a, b := key("2001:db8:1:2::1"), key(samePrefix); a != b {
+			t.Errorf("trustProxy=%v: same /64 got different keys %q and %q", trustProxy, a, b)
+		}
+		if a, b := key("2001:db8:1:3::1"), key(samePrefix); a == b {
+			t.Errorf("trustProxy=%v: different /64 share the key %q", trustProxy, a)
+		}
 	}
 }
 
@@ -130,8 +176,11 @@ func TestRateLimiter_MapBounded(t *testing.T) {
 
 	// All keys are fresh (lastSeen=now), so pruning can't reclaim any: once at
 	// the cap, new keys must be refused rather than grow the table.
-	for i := 0; i < maxLimiters+1000; i++ {
+	for i := 0; i < maxLimiters; i++ {
 		rl.allow(fmt.Sprintf("198.51.%d.%d", i/256, i%256))
+	}
+	if rl.allow("one-too-many") {
+		t.Error("expected a new client to be refused when the table is full")
 	}
 
 	rl.mu.Lock()

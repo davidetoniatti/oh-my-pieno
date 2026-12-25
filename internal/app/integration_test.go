@@ -7,11 +7,14 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"testing/fstest"
 	"time"
+
+	"ohmypieno/internal/models"
 )
 
 // fakeStaticFS mimics the production embed.FS shape: a top-level "static"
@@ -322,5 +325,17 @@ func TestIntegration_GzipSkipsAlreadyEncoded(t *testing.T) {
 	}
 	if !bytes.Equal(rr.Body.Bytes(), []byte("\x1f\x8b")) {
 		t.Errorf("body should be untouched, got %q", rr.Body.String())
+	}
+}
+
+func TestApp_StationsCacheBounded(t *testing.T) {
+	app := newTestApp(t)
+	for i := 0; i < 1000; i++ {
+		app.stationsCache.Set(strconv.Itoa(i), &models.SearchResponse{}, time.Minute)
+	}
+	// Search responses reach hundreds of KB each, so the entry cap is what
+	// bounds memory.
+	if n := app.stationsCache.Len(); n > 200 {
+		t.Errorf("stations cache grew to %d entries, want at most 200", n)
 	}
 }

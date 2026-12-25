@@ -26,8 +26,12 @@ type App struct {
 	rateLimiter   *rateLimiter
 }
 
+// maxCachedSearches keeps the stations cache around 100 MB: a search response
+// with hundreds of stations takes about 0.5 MB of heap.
+const maxCachedSearches = 200
+
 func New(cfg *Config, staticFiles fs.FS) (*App, error) {
-	stationsCache := cache.New[*models.SearchResponse]()
+	stationsCache := cache.NewWithSize[*models.SearchResponse](maxCachedSearches)
 	detailsCache := cache.New[*models.GasStation]()
 	geocodeCache := cache.New[[]any]()
 	apiClient := api.NewClient(cfg.BaseURL, stationsCache, detailsCache)

@@ -137,7 +137,7 @@ func TestClient_ErrorHandling(t *testing.T) {
 // rejected before any network access.
 func TestNominatimClient_RateLimitGatesOutboundOnly(t *testing.T) {
 	c := cache.New[[]any]()
-	client := NewNominatimClient(c)
+	client := NewNominatimClient(c, "")
 	// Exhaust the budget so any outbound call would be rejected. In-package
 	// test, so we can swap the limiter directly.
 	client.limiter = rate.NewLimiter(0, 0)
@@ -164,7 +164,7 @@ type roundTripFunc func(*http.Request) (*http.Response, error)
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 func TestNominatimClient_CachesResults(t *testing.T) {
-	client := NewNominatimClient(cache.New[[]any]())
+	client := NewNominatimClient(cache.New[[]any](), "")
 	calls := 0
 	client.HTTPClient.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		calls++

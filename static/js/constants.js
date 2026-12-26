@@ -24,7 +24,7 @@ export const MAP_CONFIG = {
 };
 
 export const SEARCH_CONFIG = {
-  MIN_ADDRESS_LENGTH: 3,
+  MIN_ADDRESS_LENGTH: 5,
   DEFAULT_RADIUS: 5,
 };
 

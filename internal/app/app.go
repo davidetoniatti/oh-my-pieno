@@ -35,7 +35,7 @@ func New(cfg *Config, staticFiles fs.FS) *App {
 	detailsCache := cache.New[*models.GasStation]()
 	geocodeCache := cache.New[[]any]()
 	apiClient := api.NewClient(cfg.BaseURL, stationsCache, detailsCache)
-	geocodeClient := api.NewNominatimClient(geocodeCache)
+	geocodeClient := api.NewNominatimClient(geocodeCache, cfg.UserAgent)
 	h := handlers.NewServer(apiClient, geocodeClient)
 
 	mux := http.NewServeMux()

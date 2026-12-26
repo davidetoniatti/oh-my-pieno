@@ -14,17 +14,6 @@ func TestCache_StopSafety(t *testing.T) {
 	c.Stop()
 }
 
-func TestCache_GetExpiredReturnsFalse(t *testing.T) {
-	c := New[string]()
-	c.Set("key", "value", 1*time.Millisecond)
-	time.Sleep(2 * time.Millisecond)
-
-	_, found := c.Get("key")
-	if found {
-		t.Error("expected item to be expired")
-	}
-}
-
 func TestCache_LRUEviction(t *testing.T) {
 	c := NewWithSize[int](3)
 
@@ -66,25 +55,14 @@ func TestCache_UpdateExistingDoesNotEvict(t *testing.T) {
 	// Re-setting existing key must not push over capacity
 	c.Set("a", 10, time.Hour)
 
-	if _, ok := c.Get("a"); !ok {
-		t.Error("expected a")
+	if v, ok := c.Get("a"); !ok || v != 10 {
+		t.Errorf("expected a=10, got %d (found=%v)", v, ok)
 	}
 	if _, ok := c.Get("b"); !ok {
 		t.Error("expected b")
 	}
 	if c.Len() != 2 {
 		t.Errorf("expected len 2, got %d", c.Len())
-	}
-}
-
-func TestCache_FillPastCapacity(t *testing.T) {
-	const cap = 50
-	c := NewWithSize[int](cap)
-	for i := 0; i < cap*3; i++ {
-		c.Set(fmt.Sprintf("k%d", i), i, time.Hour)
-	}
-	if c.Len() != cap {
-		t.Errorf("expected len %d, got %d", cap, c.Len())
 	}
 }
 

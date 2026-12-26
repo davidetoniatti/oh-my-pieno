@@ -26,34 +26,30 @@ type App struct {
 	rateLimiter   *rateLimiter
 }
 
-func New(cfg *Config, staticFiles fs.FS) (*App, error) {
-	stationsCache := cache.New[*models.SearchResponse]()
+// maxCachedSearches keeps the stations cache around 100 MB: a search response
+// with hundreds of stations takes about 0.5 MB of heap.
+const maxCachedSearches = 200
+
+func New(cfg *Config, staticFiles fs.FS) *App {
+	stationsCache := cache.NewWithSize[*models.SearchResponse](maxCachedSearches)
 	detailsCache := cache.New[*models.GasStation]()
 	geocodeCache := cache.New[[]any]()
 	apiClient := api.NewClient(cfg.BaseURL, stationsCache, detailsCache)
 	geocodeClient := api.NewNominatimClient(geocodeCache)
 	h := handlers.NewServer(apiClient, geocodeClient)
-	h.Config.LatMin = cfg.LatMin
-	h.Config.LatMax = cfg.LatMax
-	h.Config.LngMin = cfg.LngMin
-	h.Config.LngMax = cfg.LngMax
-	h.Config.MaxRadius = cfg.MaxRadius
 
 	mux := http.NewServeMux()
-	mux.Handle("/api/search", h.ValidateSearchMiddleware(http.HandlerFunc(h.SearchHandler)))
-	mux.HandleFunc("/api/station", h.StationHandler)
-	mux.HandleFunc("/api/fuels", h.FuelsHandler)
-	mux.HandleFunc("/api/geocode", h.GeocodeHandler)
+	mux.HandleFunc("/api/search", h.GetOnly(h.SearchHandler))
+	mux.HandleFunc("/api/station", h.GetOnly(h.StationHandler))
+	mux.HandleFunc("/api/fuels", h.GetOnly(h.FuelsHandler))
+	mux.HandleFunc("/api/geocode", h.GetOnly(h.GeocodeHandler))
 
-	sub, err := fs.Sub(staticFiles, "static")
-	if err != nil {
-		return nil, err
-	}
+	// fs.Sub only fails on a malformed path, and this one is constant.
+	sub, _ := fs.Sub(staticFiles, "static")
 	mux.Handle("/", http.FileServer(http.FS(sub)))
 
 	rl := newRateLimiter(cfg.TrustProxyHeaders)
 
-	// Chain middlewares: Logging -> SecurityHeaders -> Gzip -> RateLimit -> Cache-Control
 	handler := loggingMiddleware(securityHeadersMiddleware(gzipMiddleware(rl.middleware(cacheControlMiddleware(mux)))))
 
 	srv := &http.Server{
@@ -69,7 +65,7 @@ func New(cfg *Config, staticFiles fs.FS) (*App, error) {
 		detailsCache:  detailsCache,
 		geocodeCache:  geocodeCache,
 		rateLimiter:   rl,
-	}, nil
+	}
 }
 
 func (a *App) Run(addr string) error {
@@ -110,9 +106,6 @@ func (r *statusRecorder) WriteHeader(code int) {
 	r.ResponseWriter.WriteHeader(code)
 }
 
-// Unwrap lets http.ResponseController reach the underlying writer.
-func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
-
 func loggingMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
@@ -138,7 +131,7 @@ func securityHeadersMiddleware(next http.Handler) http.Handler {
 		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
 		// default-src 'none' provides a secure baseline.
 		// style-src 'unsafe-inline' is required for Leaflet dynamic marker coloring.
-		// img-src data: is required for Leaflet marker shadow/assets.
+		// img-src data: is required because Leaflet blanks aborted map tiles with one.
 		h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self' unpkg.com; style-src 'self' unpkg.com fonts.googleapis.com 'unsafe-inline'; font-src fonts.gstatic.com; img-src 'self' *.tile.openstreetmap.org unpkg.com data:; connect-src 'self' unpkg.com; manifest-src 'self'; base-uri 'self'; form-action 'self';")
 		next.ServeHTTP(w, r)
 	})
@@ -172,15 +165,7 @@ var compressibleTypes = []string{
 	"text/",
 	"application/json",
 	"application/javascript",
-	"application/xml",
-	"application/xhtml+xml",
-	"application/rss+xml",
-	"application/atom+xml",
-	"application/ld+json",
-	"application/manifest+json",
 	"image/svg+xml",
-	"font/ttf",
-	"font/otf",
 }
 
 func isCompressibleType(ct string) bool {
@@ -256,16 +241,6 @@ func (w *gzipResponseWriter) Write(b []byte) (int, error) {
 	return w.gz.Write(b)
 }
 
-func (w *gzipResponseWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
-
-func (w *gzipResponseWriter) Flush() {
-	if w.gz != nil {
-		w.gz.Flush()
-	}
-	// Flush through wrappers (e.g. statusRecorder isn't itself a Flusher).
-	_ = http.NewResponseController(w.ResponseWriter).Flush()
-}
-
 func (w *gzipResponseWriter) close() {
 	if w.gz == nil {
 		return
@@ -278,12 +253,6 @@ func (w *gzipResponseWriter) close() {
 
 func gzipMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Never interfere with a WebSocket upgrade.
-		if r.Header.Get("Sec-WebSocket-Key") != "" {
-			next.ServeHTTP(w, r)
-			return
-		}
-
 		// Always wrap so decide() can set Vary on compressible responses even
 		// when this client didn't accept gzip; it only compresses if it did.
 		gzw := &gzipResponseWriter{

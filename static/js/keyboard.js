@@ -11,27 +11,11 @@ import { openSettingsModal } from './settings.js';
 
 function focusSearch() {
   const input = elements.addressSearch;
-  if (!input) return;
   input.focus();
   input.select();
 }
 
 function closeTopmost() {
-  const settings = document.getElementById("settings-overlay");
-  if (settings) {
-    settings.dispatchEvent(new CustomEvent("settingsClose"));
-    return true;
-  }
-
-  const sugg = elements.searchSuggestions;
-  if (sugg && !sugg.classList.contains("hidden")) {
-    sugg.classList.add("hidden");
-    return true;
-  }
-
-  const tutorial = document.getElementById("tutorial-overlay");
-  if (tutorial) return false; // Handled by tutorial.js
-
   if (!elements.panel.classList.contains("hidden")) {
     closePanel();
     return true;
@@ -60,6 +44,9 @@ export function bindKeyboardShortcuts() {
       focusSearch();
       return;
     }
+
+    // Leave browser shortcuts such as Ctrl+F and Ctrl+R alone.
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
 
     const target = e.target;
     const isInput =

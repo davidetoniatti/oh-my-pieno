@@ -2,7 +2,6 @@ services:
   app:
     container_name: ohmypieno
     build: .
-    environment:
-      - PORT=8080
-      - OHMYPIENO_API_URL=https://carburanti.mise.gov.it/ospzApi
+    ports:
+      - "8080:8080"
     restart: unless-stopped

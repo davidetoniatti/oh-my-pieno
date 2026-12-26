@@ -1,8 +1,3 @@
-/**
- * dom.js
- * Caches frequently used DOM elements and small viewport helpers.
- */
-
 import { BREAKPOINTS } from "./constants.js";
 
 export const elements = {
@@ -22,7 +17,6 @@ export const elements = {
   // Search
   addressSearch: document.getElementById("addressSearch"),
   searchBtn: document.getElementById("searchBtn"),
-  searchSuggestions: document.getElementById("searchSuggestions"),
   searchHereBtn: document.getElementById("searchHereBtn"),
   locateBtn: document.getElementById("locateBtn"),
 

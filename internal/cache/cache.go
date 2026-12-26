@@ -29,9 +29,6 @@ func New[T any]() *Cache[T] {
 }
 
 func NewWithSize[T any](maxSize int) *Cache[T] {
-	if maxSize <= 0 {
-		maxSize = DefaultMaxSize
-	}
 	c := &Cache[T]{
 		items:   make(map[string]*item[T]),
 		lru:     list.New(),
@@ -43,10 +40,7 @@ func NewWithSize[T any](maxSize int) *Cache[T] {
 }
 
 func (c *Cache[T]) Set(key string, value T, duration time.Duration) {
-	var expiration int64
-	if duration > 0 {
-		expiration = time.Now().Add(duration).UnixNano()
-	}
+	expiration := time.Now().Add(duration).UnixNano()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
@@ -76,7 +70,7 @@ func (c *Cache[T]) Get(key string) (T, bool) {
 		return zero, false
 	}
 
-	if it.expiration > 0 && time.Now().UnixNano() > it.expiration {
+	if time.Now().UnixNano() > it.expiration {
 		c.removeItem(it)
 		var zero T
 		return zero, false
@@ -100,9 +94,6 @@ func (c *Cache[T]) Stop() {
 
 func (c *Cache[T]) evictOldest() {
 	oldest := c.lru.Back()
-	if oldest == nil {
-		return
-	}
 	c.removeItem(oldest.Value.(*item[T]))
 }
 
@@ -122,7 +113,7 @@ func (c *Cache[T]) janitor() {
 			for e := c.lru.Back(); e != nil; {
 				prev := e.Prev()
 				it := e.Value.(*item[T])
-				if it.expiration > 0 && now > it.expiration {
+				if now > it.expiration {
 					c.removeItem(it)
 				}
 				e = prev

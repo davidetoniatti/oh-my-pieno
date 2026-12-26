@@ -1,4 +1,5 @@
-import { BREAKPOINTS, SHEET_CONFIG } from "./constants.js";
+import { SHEET_CONFIG } from "./constants.js";
+import { isMobileView } from "./dom.js";
 
 export class Sheet {
   constructor(panelId, type = "bottom") {
@@ -19,17 +20,9 @@ export class Sheet {
     this.panel.addEventListener("pointerup", (e) => this.onEnd(e));
     this.panel.addEventListener("pointercancel", (e) => this.onEnd(e));
 
-    // Prevent default touch actions on the entire panel, except scrolling areas
+    // Prevent default touch actions on the panel. Scrolling areas inside it
+    // set their own touch-action in style.css.
     this.panel.style.touchAction = "none";
-
-    const scrollable = this.panel.querySelector(".scrollable-content");
-    if (scrollable) {
-      scrollable.style.touchAction = "pan-y";
-    }
-  }
-
-  isMobileView() {
-    return window.innerWidth <= BREAKPOINTS.DESKTOP;
   }
 
   getTargetY() {
@@ -46,12 +39,10 @@ export class Sheet {
   }
 
   onStart(e) {
-    if (!this.isMobileView()) return;
+    if (!isMobileView()) return;
     if (this.panel.classList.contains("mobile-hidden")) return;
 
-    const isHandle =
-      e.target.closest(".sheet-handle") || e.target.closest(".sheet-header");
-    if (isHandle) {
+    if (e.target.closest(".sheet-header")) {
       this.startY = e.clientY;
       this.isDragging = true;
       this.startTime = Date.now();
@@ -61,7 +52,7 @@ export class Sheet {
   }
 
   onMove(e) {
-    if (!this.isDragging || !this.isMobileView()) return;
+    if (!this.isDragging || !isMobileView()) return;
 
     const deltaY = e.clientY - this.startY;
     let newY = this.getTargetY() + deltaY;
@@ -73,15 +64,12 @@ export class Sheet {
       if (deltaY > 0) return; // Don't drag top sheet down past limit
       this.panel.style.transform = `translateY(${deltaY}px)`;
     }
-
-    if (e.cancelable) e.preventDefault();
   }
 
   onEnd(e) {
-    if (!this.isDragging || !this.isMobileView()) return;
+    if (!this.isDragging || !isMobileView()) return;
     this.isDragging = false;
 
-    this.panel.releasePointerCapture(e.pointerId);
     this.panel.style.transition = "";
     this.panel.style.transform = "";
 

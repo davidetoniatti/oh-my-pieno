@@ -1,26 +1,20 @@
-import { state } from "./state.js";
-
 const CACHE_TTL_MS = 5 * 60 * 1000;
 const SEARCH_CACHE_SIZE = 20;
 const DETAILS_CACHE_SIZE = 100;
 
 class TTLCache {
-  constructor(maxSize, ttlMs = CACHE_TTL_MS) {
+  constructor(maxSize) {
     this.cache = new Map();
     this.maxSize = maxSize;
-    this.ttlMs = ttlMs;
   }
 
   get(key) {
     const entry = this.cache.get(key);
     if (!entry) return undefined;
 
-    if (Date.now() > entry.expiresAt) {
-      this.cache.delete(key);
-      return undefined;
-    }
-
     this.cache.delete(key);
+    if (Date.now() > entry.expiresAt) return undefined;
+
     this.cache.set(key, entry);
     return entry.value;
   }
@@ -35,118 +29,75 @@ class TTLCache {
 
     this.cache.set(key, {
       value,
-      expiresAt: Date.now() + this.ttlMs,
+      expiresAt: Date.now() + CACHE_TTL_MS,
     });
   }
+}
 
-  delete(key) {
-    this.cache.delete(key);
+async function getJSON(url, options) {
+  const res = await fetch(url, options);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+// Cached requests where only the latest one matters: a new one aborts the one
+// in flight, even when it is itself served from cache. Otherwise a stale
+// response could land later and overwrite what the user asked for.
+class LatestRequest {
+  constructor(cacheSize) {
+    this.cache = new TTLCache(cacheSize);
+    this.active = null;
   }
 
-  clear() {
-    this.cache.clear();
+  cancel() {
+    this.active?.controller.abort();
+    this.active = null;
+  }
+
+  load(key, url) {
+    if (this.active?.key === key) return this.active.promise;
+    this.cancel();
+
+    const cached = this.cache.get(key);
+    if (cached) return Promise.resolve(cached);
+
+    const request = { key, controller: new AbortController() };
+    request.promise = getJSON(url, { signal: request.controller.signal })
+      .then((data) => {
+        this.cache.set(key, data);
+        return data;
+      })
+      .finally(() => {
+        if (this.active === request) this.active = null;
+      });
+    this.active = request;
+    return request.promise;
   }
 }
 
-const searchCache = new TTLCache(SEARCH_CACHE_SIZE);
-const detailsCache = new TTLCache(DETAILS_CACHE_SIZE);
-const activeSearches = new Map();
-const activeDetails = new Map();
-
-function getQuantizedKey(lat, lng, radius, fuelId) {
-  const qLat = Math.round(lat * 10000) / 10000;
-  const qLng = Math.round(lng * 10000) / 10000;
-  return `search:${qLat}:${qLng}:${radius}:${fuelId}`;
-}
+const searches = new LatestRequest(SEARCH_CACHE_SIZE);
+const details = new LatestRequest(DETAILS_CACHE_SIZE);
 
 export function searchStations(lat, lng, radius, fuelId) {
-  const cacheKey = getQuantizedKey(lat, lng, radius, fuelId);
-
-  // Joining an identical in-flight request: leave its controller untouched.
-  if (activeSearches.has(cacheKey)) {
-    return activeSearches.get(cacheKey);
-  }
-
-  // A newer search supersedes any earlier one still in flight for a different
-  // area. Abort it even when this one is served from cache, otherwise the
-  // stale response can land later and overwrite the current markers.
-  state.requests.searchAbortController?.abort();
-  state.requests.searchAbortController = null;
-
-  const cached = searchCache.get(cacheKey);
-  if (cached) {
-    return Promise.resolve(cached);
-  }
-
-  const controller = new AbortController();
-  state.requests.searchAbortController = controller;
-
-  const promise = (async () => {
-    try {
-      const res = await fetch(
-        `/api/search?lat=${lat}&lng=${lng}&radius=${radius}&fuel=${fuelId}`,
-        { signal: controller.signal },
-      );
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      searchCache.set(cacheKey, data);
-      return data;
-    } finally {
-      activeSearches.delete(cacheKey);
-    }
-  })();
-
-  activeSearches.set(cacheKey, promise);
-  return promise;
+  // Quantize coordinates to improve cache hits.
+  const qLat = Math.round(lat * 10000) / 10000;
+  const qLng = Math.round(lng * 10000) / 10000;
+  return searches.load(
+    `${qLat}:${qLng}:${radius}:${fuelId}`,
+    `/api/search?lat=${lat}&lng=${lng}&radius=${radius}&fuel=${fuelId}`,
+  );
 }
 
 export function fetchStationDetails(id) {
-  const stationId = String(id);
-
-  // Joining an identical in-flight request: leave its controller untouched.
-  if (activeDetails.has(stationId)) {
-    return activeDetails.get(stationId);
-  }
-
-  // Abort any previous details fetch — only the latest selection matters —
-  // even when this one is a cache hit, so a stale response can't arrive later
-  // and overwrite the panel with a different station.
-  state.requests.detailAbortController?.abort();
-  state.requests.detailAbortController = null;
-
-  const cached = detailsCache.get(stationId);
-  if (cached) {
-    return Promise.resolve(cached);
-  }
-
-  const controller = new AbortController();
-  state.requests.detailAbortController = controller;
-
-  const promise = (async () => {
-    try {
-      const res = await fetch(`/api/station?id=${id}`, {
-        signal: controller.signal,
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      detailsCache.set(stationId, data);
-      return data;
-    } finally {
-      activeDetails.delete(stationId);
-    }
-  })();
-
-  activeDetails.set(stationId, promise);
-  return promise;
+  return details.load(id, `/api/station?id=${id}`);
 }
 
-export async function geocodeAddress(query, lang, signal) {
-  const url = `/api/geocode?q=${encodeURIComponent(query)}`;
-  const res = await fetch(url, {
-    headers: { "Accept-Language": lang },
-    signal,
-  });
+export function cancelStationDetails() {
+  details.cancel();
+}
 
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return await res.json();
+export function geocodeAddress(query, lang) {
+  return getJSON(`/api/geocode?q=${encodeURIComponent(query)}`, {
+    headers: { "Accept-Language": lang },
+  });
 }

@@ -1,55 +1,53 @@
-import { state, addToHistory, updateURL } from "./state.js";
+import { state, addToHistory } from "./state.js";
 import { t } from "./i18n.js";
 import { escapeHtml } from "./formatters.js";
 import { elements, isMobileView } from "./dom.js";
 import {
   searchStations,
   fetchStationDetails,
+  cancelStationDetails,
 } from "./api.js";
 import {
   syncMarkers,
   selectMarker,
-  setUserLocationMarker,
 } from "./map.js";
 import {
   closePanelUI,
-  closeCollectionPanelUI,
   renderPanel,
   showToast,
   renderStationList,
   refreshBrandOptions,
 } from "./ui.js";
 import { checkTutorial } from "./tutorial.js";
-import {
-  MAP_CONFIG,
-  BRAND_CONFIG,
-} from "./constants.js";
+import { MAP_CONFIG } from "./constants.js";
 
 let firstSearchDone = false;
+// Identifies the latest openStationById call; closing the panel or opening
+// another station makes the earlier ones stale.
+let openRequest = 0;
 
 export function closePanel() {
-  closePanelUI();
+  openRequest++;
+  cancelStationDetails();
+  closePanelUI(elements.panel);
   state.currentStationData = null;
   selectMarker(null);
 }
 
-export function toggleCollectionPanel(panel, toggleBtn, renderFn) {
+function toggleCollectionPanel(panel, toggleBtn, renderFn) {
   const isHidden = panel.classList.contains("hidden");
 
   if (isHidden) {
     closePanel();
-    if (panel === elements.historyPanel) {
-      closeCollectionPanelUI(elements.favoritesPanel, elements.favoritesToggle);
-    } else if (panel === elements.favoritesPanel) {
-      closeCollectionPanelUI(elements.historyPanel, elements.historyToggle);
-    }
+    closeHistoryPanel();
+    closeFavoritesPanel();
 
     renderFn();
     panel.classList.remove("hidden");
     if (isMobileView()) panel.classList.add("peek");
     toggleBtn.classList.add("active");
   } else {
-    closeCollectionPanelUI(panel, toggleBtn);
+    closePanelUI(panel, toggleBtn);
   }
 }
 
@@ -66,17 +64,18 @@ export function toggleFavoritesPanel() {
 }
 
 export function closeHistoryPanel() {
-  closeCollectionPanelUI(elements.historyPanel, elements.historyToggle);
+  closePanelUI(elements.historyPanel, elements.historyToggle);
 }
 
 export function closeFavoritesPanel() {
-  closeCollectionPanelUI(elements.favoritesPanel, elements.favoritesToggle);
+  closePanelUI(elements.favoritesPanel, elements.favoritesToggle);
 }
 
-export async function performSearch(lat, lng) {
+export async function performSearch(lat, lng, { keepPanel = false } = {}) {
+  state.searchStarted = true;
   elements.searchHereBtn.classList.add("hidden");
   try {
-    closePanel();
+    if (!keepPanel) closePanel();
     const data = await searchStations(
       lat,
       lng,
@@ -88,7 +87,7 @@ export async function performSearch(lat, lng) {
       state.stationsById.set(String(s.id), s);
     }
     state.lastSearchCenter = L.latLng(lat, lng);
-    state.lastSearchZoom = state.map?.getZoom() ?? null;
+    state.lastSearchZoom = state.map.getZoom();
     refreshBrandOptions();
     syncMarkers();
 
@@ -106,7 +105,6 @@ export function resetSearchUI() {
   closePanel();
   closeHistoryPanel();
   closeFavoritesPanel();
-  elements.searchSuggestions.classList.add("hidden");
 }
 
 function showPanelLoading() {
@@ -141,8 +139,9 @@ async function ensureStationVisible(station) {
     state.map.setView([station.location.lat, station.location.lng], zoom, {
       animate: false,
     });
-    await performSearch(station.location.lat, station.location.lng);
-    selectMarker(sId);
+    await performSearch(station.location.lat, station.location.lng, {
+      keepPanel: true,
+    });
   }
 }
 
@@ -154,7 +153,7 @@ function focusMapOnStation(station) {
 
   let target = [lat, lng];
   if (!isMobileView()) {
-    const panelWidth = elements.panel?.offsetWidth ?? 0;
+    const panelWidth = elements.panel.offsetWidth;
     if (panelWidth > 0) {
       const shifted = state.map
         .project([lat, lng], zoom)
@@ -171,6 +170,8 @@ export async function openStationById(
   knownLocation = null,
 ) {
   const sId = String(id);
+  const request = ++openRequest;
+  state.currentStationData = null;
   selectMarker(sId);
 
   closeHistoryPanel();
@@ -180,16 +181,19 @@ export async function openStationById(
 
   try {
     const station = await fetchStationDetails(sId);
+    if (request !== openRequest) return;
     station.location = resolveStationLocation(station, knownLocation);
 
     addToHistory(station);
     await ensureStationVisible(station);
+    if (request !== openRequest) return;
 
+    selectMarker(sId);
     state.currentStationData = station;
     focusMapOnStation(station);
     renderPanel(station);
   } catch (err) {
-    if (err.name === "AbortError") return;
+    if (err.name === "AbortError" || request !== openRequest) return;
     showPanelError(err.message);
   }
 }

@@ -1,16 +1,14 @@
 import { state, getStateFromURL, updateURL, toggleFavorite } from "./state.js";
-import { hasLocale, t } from "./i18n.js";
+import { hasLocale, fuelLabel, t } from "./i18n.js";
 import { geocodeAddress } from "./api.js";
-import { initMap, syncMarkers, selectMarker, setUserLocationMarker } from "./map.js";
+import { initMap, syncMarkers, setUserLocationMarker } from "./map.js";
 import {
   updateUILanguage,
   showToast,
   bindCollectionEvents,
   setTheme,
   applyThemeByMode,
-  toggleTheme,
   renderStationList,
-  refreshBrandOptions,
 } from "./ui.js";
 import {
   toggleHistoryPanel,
@@ -31,13 +29,15 @@ import {
   SEARCH_CONFIG,
   STORAGE_KEYS,
   FUELS,
+  BREAKPOINTS,
 } from "./constants.js";
 import { elements } from "./dom.js";
+import { readStorage, writeStorage } from "./storage.js";
 
 document.addEventListener("DOMContentLoaded", bootstrapApp);
 
 async function bootstrapApp() {
-  const savedLang = localStorage.getItem(STORAGE_KEYS.LANG);
+  const savedLang = readStorage(STORAGE_KEYS.LANG);
   if (savedLang && hasLocale(savedLang)) {
     state.lang = savedLang;
   } else {
@@ -45,7 +45,7 @@ async function bootstrapApp() {
     if (hasLocale(browserLang)) state.lang = browserLang;
   }
 
-  const savedTheme = localStorage.getItem(STORAGE_KEYS.THEME) || "device";
+  const savedTheme = readStorage(STORAGE_KEYS.THEME) || "device";
   setTheme(savedTheme);
 
   window
@@ -56,7 +56,7 @@ async function bootstrapApp() {
       }
     });
 
-  const mq = window.matchMedia("(max-width: 900px)");
+  const mq = window.matchMedia(`(max-width: ${BREAKPOINTS.DESKTOP}px)`);
   const placeControls = (e) => {
     if (e.matches) {
       elements.mobileControlsSlot.appendChild(elements.controls);
@@ -104,39 +104,43 @@ async function bootstrapApp() {
   new Sheet("controls", "top");
 
   if (!urlState.lat && !urlState.lng && navigator.geolocation) {
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const { latitude, longitude } = pos.coords;
-        state.userLocation = { lat: latitude, lng: longitude };
-        setUserLocationMarker(latitude, longitude);
-        state.map.setView([latitude, longitude], MAP_CONFIG.DEFAULT_ZOOM);
-        performSearch(latitude, longitude);
-      },
+    // Don't override a search made while waiting for the position.
+    locateUser(
+      () => !state.searchStarted,
       () => {
-        performSearch(startLat, startLng);
+        if (!state.searchStarted) performSearch(startLat, startLng);
       },
-      { timeout: TIMEOUTS.GEO_MS },
     );
   } else {
     performSearch(startLat, startLng);
   }
 }
 
-function loadFuels(urlFuelId) {
-  elements.fuelSelect.innerHTML = FUELS
-    .map((f) => {
-      const label = t(`fuel_${f.name.toLowerCase()}`);
-      const name = label.startsWith("fuel_") ? f.name : label;
-      return `<option value="${f.id}">${name}</option>`;
-    })
-    .join("");
+function locateUser(shouldSearch, onError) {
+  navigator.geolocation.getCurrentPosition(
+    ({ coords: { latitude, longitude } }) => {
+      state.userLocation = { lat: latitude, lng: longitude };
+      setUserLocationMarker(latitude, longitude);
+      if (!shouldSearch()) return;
+      state.map.setView([latitude, longitude], MAP_CONFIG.DEFAULT_ZOOM);
+      performSearch(latitude, longitude);
+    },
+    onError,
+    { timeout: TIMEOUTS.GEO_MS },
+  );
+}
 
-  const savedFuel = parseInt(localStorage.getItem(STORAGE_KEYS.FUEL), 10);
+function loadFuels(urlFuelId) {
+  elements.fuelSelect.innerHTML = FUELS.map(
+    (f) => `<option value="${f.id}">${fuelLabel(f.name)}</option>`,
+  ).join("");
+
+  const savedFuel = parseInt(readStorage(STORAGE_KEYS.FUEL), 10);
   const defaultFuelId = urlFuelId || savedFuel;
 
   const validDefault =
     defaultFuelId && FUELS.some((f) => f.id === defaultFuelId);
-  state.selectedFuelId = validDefault ? defaultFuelId : FUELS[0]?.id || 1;
+  state.selectedFuelId = validDefault ? defaultFuelId : FUELS[0].id;
   elements.fuelSelect.value = state.selectedFuelId;
   if (!urlFuelId && !validDefault) updateURL();
 }
@@ -144,7 +148,7 @@ function loadFuels(urlFuelId) {
 function bindControls() {
   elements.fuelSelect.addEventListener("change", () => {
     state.selectedFuelId = parseInt(elements.fuelSelect.value, 10);
-    localStorage.setItem(STORAGE_KEYS.FUEL, state.selectedFuelId);
+    writeStorage(STORAGE_KEYS.FUEL, state.selectedFuelId);
     const c = state.map.getCenter();
     performSearch(c.lat, c.lng);
     updateURL();
@@ -169,16 +173,9 @@ function bindControls() {
       showToast(t("geo_not_supported"), "error");
       return;
     }
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const { latitude, longitude } = pos.coords;
-        state.userLocation = { lat: latitude, lng: longitude };
-        setUserLocationMarker(latitude, longitude);
-        state.map.setView([latitude, longitude], MAP_CONFIG.DEFAULT_ZOOM);
-        performSearch(latitude, longitude);
-      },
+    locateUser(
+      () => true,
       () => showToast(t("pos_error"), "error"),
-      { timeout: TIMEOUTS.GEO_MS },
     );
   });
 
@@ -223,9 +220,7 @@ function bindControls() {
     performSearch(c.lat, c.lng);
   });
 
-  elements.helpBtn?.addEventListener("click", () => {
-    openSettingsModal();
-  });
+  elements.helpBtn.addEventListener("click", openSettingsModal);
 
   bindAddressSearch();
 }
@@ -233,32 +228,6 @@ function bindControls() {
 function bindAddressSearch() {
   const addressInput = elements.addressSearch;
   const searchBtn = elements.searchBtn;
-  const suggestionsBox = elements.searchSuggestions;
-  let debounceTimeout;
-
-  addressInput.addEventListener("input", () => {
-    clearTimeout(debounceTimeout);
-    debounceTimeout = setTimeout(
-      () => showSuggestions(addressInput, suggestionsBox),
-      TIMEOUTS.SUGGESTIONS_DEBOUNCE_MS,
-    );
-  });
-
-  suggestionsBox.addEventListener("click", (e) => {
-    const item = e.target.closest(".suggestion-item");
-    if (!item) return;
-    const lat = parseFloat(item.dataset.lat);
-    const lon = parseFloat(item.dataset.lon);
-    addressInput.value = item.textContent.trim();
-    state.map.setView([lat, lon], MAP_CONFIG.DEFAULT_ZOOM);
-    performSearch(lat, lon);
-    resetSearchUI();
-  });
-
-  document.addEventListener("click", (e) => {
-    if (!e.target.closest(".search-wrap"))
-      suggestionsBox.classList.add("hidden");
-  });
 
   const doSearch = async () => {
     const query = addressInput.value.trim();
@@ -282,38 +251,4 @@ function bindAddressSearch() {
   addressInput.addEventListener("keydown", (e) => {
     if (e.key === "Enter") doSearch();
   });
-}
-
-async function showSuggestions(input, box) {
-  const query = input.value.trim();
-  if (query.length < SEARCH_CONFIG.MIN_ADDRESS_LENGTH) {
-    box.classList.add("hidden");
-    return;
-  }
-  state.requests.suggestAbortController?.abort();
-  state.requests.suggestAbortController = new AbortController();
-  try {
-    const results = await geocodeAddress(
-      query,
-      state.lang,
-      state.requests.suggestAbortController.signal,
-    );
-    if (results?.length > 0) {
-      box.innerHTML = "";
-      for (const res of results) {
-        const item = document.createElement("div");
-        item.className = "suggestion-item";
-        item.dataset.lat = res.lat;
-        item.dataset.lon = res.lon;
-        item.textContent = res.display_name;
-        box.appendChild(item);
-      }
-      box.classList.remove("hidden");
-    } else {
-      box.classList.add("hidden");
-    }
-  } catch (err) {
-    if (err.name === "AbortError") return;
-    box.classList.add("hidden");
-  }
 }

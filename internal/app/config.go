@@ -12,14 +12,7 @@ type Config struct {
 	WriteTimeout time.Duration
 	IdleTimeout  time.Duration
 
-	// Validation
-	LatMin    float64
-	LatMax    float64
-	LngMin    float64
-	LngMax    float64
-	MaxRadius int
-
-	// TrustProxyHeaders controls whether X-Forwarded-For is honored for
+	// TrustProxyHeaders controls whether X-Forwarded-For and X-Real-IP are honored for
 	// client IP detection (used by the rate limiter). Enable only when
 	// deployed behind a trusted reverse proxy.
 	TrustProxyHeaders bool
@@ -44,12 +37,6 @@ func LoadConfig() *Config {
 		// slow MIMIT reply gets truncated by the write deadline.
 		WriteTimeout: 20 * time.Second,
 		IdleTimeout:  120 * time.Second,
-
-		LatMin:    35.0,
-		LatMax:    48.0,
-		LngMin:    6.0,
-		LngMax:    19.0,
-		MaxRadius: 50,
 
 		TrustProxyHeaders: os.Getenv("TRUST_PROXY_HEADERS") == "true",
 	}

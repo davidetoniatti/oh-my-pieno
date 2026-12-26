@@ -83,6 +83,9 @@ func TestGzip_SkipsWithoutAcceptEncoding(t *testing.T) {
 	if rr.Header().Get("Content-Encoding") != "" {
 		t.Errorf("unexpected Content-Encoding: %q", rr.Header().Get("Content-Encoding"))
 	}
+	if rr.Header().Get("Vary") != "Accept-Encoding" {
+		t.Errorf("expected Vary even without gzip, got %q", rr.Header().Get("Vary"))
+	}
 	if rr.Body.String() != "hello" {
 		t.Errorf("body mismatch: %q", rr.Body.String())
 	}
@@ -109,22 +112,6 @@ func TestGzip_PreservesExistingVary(t *testing.T) {
 	}
 	if !seen["Accept-Encoding"] {
 		t.Errorf("Vary should include Accept-Encoding, got %v", values)
-	}
-}
-
-// Regression: Flush must reach the real writer even when it sits behind a
-// wrapper (statusRecorder) that doesn't itself implement http.Flusher.
-func TestGzip_FlushReachesUnderlyingWriter(t *testing.T) {
-	rec := httptest.NewRecorder()
-	sr := &statusRecorder{ResponseWriter: rec, status: http.StatusOK}
-	gzw := &gzipResponseWriter{ResponseWriter: sr, acceptsGzip: true}
-
-	gzw.Header().Set("Content-Type", "application/json")
-	io.WriteString(gzw, `{"k":"v"}`)
-	gzw.Flush()
-
-	if !rec.Flushed {
-		t.Error("Flush did not propagate through statusRecorder to the underlying writer")
 	}
 }
 

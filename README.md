@@ -32,11 +32,17 @@ Go 1.25 or newer for local development.
 
 ## Configuration
 
-| Variable              | Description                                  | Default                                  |
-| --------------------- | -------------------------------------------- | ---------------------------------------- |
-| `PORT`                | HTTP port                                    | `8080`                                   |
-| `OHMYPIENO_API_URL`   | MIMIT base URL                               | `https://carburanti.mise.gov.it/ospzApi` |
-| `TRUST_PROXY_HEADERS` | Honor `X-Forwarded-For`/`X-Real-IP` for rate-limiting | unset                                    |
+| Variable               | Description                                           | Default                                  |
+| ---------------------- | ----------------------------------------------------- | ---------------------------------------- |
+| `PORT`                 | HTTP port                                             | `8080`                                   |
+| `OHMYPIENO_API_URL`    | MIMIT base URL                                        | `https://carburanti.mise.gov.it/ospzApi` |
+| `OHMYPIENO_USER_AGENT` | User-Agent sent to Nominatim                          | repository URL                           |
+| `TRUST_PROXY_HEADERS`  | Honor `X-Forwarded-For`/`X-Real-IP` for rate-limiting | unset                                    |
+
+Set `OHMYPIENO_USER_AGENT` to something that names your deployment and offers a
+way to reach you — e.g. `OhMyPieno/1.0 (+https://your.domain)`. [Nominatim's usage
+policy](https://operations.osmfoundation.org/policies/nominatim/) requires it, and
+the default points at this repository rather than at whoever is running the instance.
 
 ## Layout
 

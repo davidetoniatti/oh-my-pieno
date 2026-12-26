@@ -29,6 +29,12 @@ const (
 	maxNominatimBytes   = 1 << 20 // 1 MiB
 )
 
+// DefaultUserAgent identifies the application to Nominatim, whose usage policy
+// requires a User-Agent that names the app and offers a way to reach its
+// operator. Deployments should override it with their own contact via
+// OHMYPIENO_USER_AGENT.
+const DefaultUserAgent = "OhMyPieno/1.0 (+https://github.com/davidetoniatti/oh-my-pieno)"
+
 type Geocoder interface {
 	Geocode(ctx context.Context, query, lang string) ([]any, error)
 }
@@ -36,17 +42,22 @@ type Geocoder interface {
 type NominatimClient struct {
 	HTTPClient *http.Client
 	Cache      *cache.Cache[[]any]
+	UserAgent  string
 	limiter    *rate.Limiter
 	sfGroup    singleflight.Group
 }
 
-func NewNominatimClient(c *cache.Cache[[]any]) *NominatimClient {
+func NewNominatimClient(c *cache.Cache[[]any], userAgent string) *NominatimClient {
+	if userAgent == "" {
+		userAgent = DefaultUserAgent
+	}
 	return &NominatimClient{
 		HTTPClient: &http.Client{
 			Timeout: 10 * time.Second,
 		},
-		Cache:   c,
-		limiter: rate.NewLimiter(nominatimRatePerSec, nominatimRateBurst),
+		Cache:     c,
+		UserAgent: userAgent,
+		limiter:   rate.NewLimiter(nominatimRatePerSec, nominatimRateBurst),
 	}
 }
 
@@ -79,7 +90,7 @@ func (c *NominatimClient) Geocode(ctx context.Context, query, lang string) ([]an
 		if safeLang != "" {
 			req.Header.Set("Accept-Language", safeLang)
 		}
-		req.Header.Set("User-Agent", "OhMyPienoApp/1.0")
+		req.Header.Set("User-Agent", c.UserAgent)
 
 		start := time.Now()
 		resp, err := c.HTTPClient.Do(req)
